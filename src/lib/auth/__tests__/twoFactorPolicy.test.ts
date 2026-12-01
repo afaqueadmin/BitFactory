@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  isTwoFactorExempt,
   twoFactorEnforceFrom,
   twoFactorRequirement,
 } from "@/lib/auth/twoFactorPolicy";
@@ -41,6 +42,31 @@ describe("twoFactorRequirement", () => {
       twoFactorRequirement("CLIENT", false, new Date(at.getTime() - 1)),
     ).toBe("grace");
     expect(twoFactorRequirement("CLIENT", false, at)).toBe("enforced");
+  });
+});
+
+describe("TWO_FACTOR_EXEMPT_EMAILS", () => {
+  it("lets a listed login off, ignoring case and spaces", () => {
+    vi.stubEnv("TWO_FACTOR_EXEMPT_EMAILS", " Other@x.com , Sim@Example.com ");
+    expect(
+      twoFactorRequirement("SIMULATED", false, AFTER, "  sim@example.COM"),
+    ).toBe("satisfied");
+    expect(isTwoFactorExempt("other@x.com")).toBe(true);
+  });
+
+  it("still enforces for logins not on the list", () => {
+    vi.stubEnv("TWO_FACTOR_EXEMPT_EMAILS", "sim@example.com");
+    expect(
+      twoFactorRequirement("SIMULATED", false, AFTER, "someone@example.com"),
+    ).toBe("enforced");
+    expect(twoFactorRequirement("SIMULATED", false, AFTER)).toBe("enforced");
+  });
+
+  it("exempts nobody when unset or empty", () => {
+    expect(isTwoFactorExempt("sim@example.com")).toBe(false);
+    vi.stubEnv("TWO_FACTOR_EXEMPT_EMAILS", " , ");
+    expect(isTwoFactorExempt("")).toBe(false);
+    expect(isTwoFactorExempt("sim@example.com")).toBe(false);
   });
 });
 

@@ -147,7 +147,10 @@ export async function POST(request: NextRequest) {
 
     // M-1: past the grace period, no session until 2FA is set up. The
     // enrollment token only unlocks /api/auth/2fa/enroll/*.
-    if (twoFactorRequirement(user.role, false) === "enforced") {
+    if (
+      twoFactorRequirement(user.role, false, new Date(), login.email) ===
+      "enforced"
+    ) {
       const response = NextResponse.json({
         requiresTwoFactorSetup: true,
         message: "Two-factor authentication is required for your account",
