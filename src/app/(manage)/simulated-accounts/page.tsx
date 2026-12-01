@@ -18,6 +18,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import SimulationSettingsCard from "@/components/simulation/SimulationSettingsCard";
 import SimulatedLedgerDialog from "@/components/simulation/SimulatedLedgerDialog";
+import ChangePasswordModal from "@/components/ChangePasswordModal";
 import { formatValue } from "@/lib/helpers/formatValue";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import Segmented from "@/components/daylight/Segmented";
@@ -88,6 +89,7 @@ export default function SimulatedAccountsPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [ledgerId, setLedgerId] = useState<string | null>(null);
+  const [passwordId, setPasswordId] = useState<string | null>(null);
 
   const visible = accounts.filter(
     (a) => statusFilter === "all" || a.active === (statusFilter === "active"),
@@ -469,6 +471,15 @@ export default function SimulatedAccountsPage() {
                             Email wallet
                           </Button>
                         )}
+                        {can(user, "customers.reset_password") && (
+                          <Button
+                            size="small"
+                            onClick={() => setPasswordId(a.id)}
+                            sx={ds.textBtnSx()}
+                          >
+                            Change password
+                          </Button>
+                        )}
                         {a.active &&
                           can(user, "simulated_accounts.convert") && (
                             <Button
@@ -516,6 +527,17 @@ export default function SimulatedAccountsPage() {
         accountId={ledgerId}
         onClose={() => setLedgerId(null)}
         onChanged={load}
+      />
+
+      <ChangePasswordModal
+        open={passwordId !== null}
+        onClose={() => setPasswordId(null)}
+        onSuccess={(text) => {
+          setPasswordId(null);
+          setError(null);
+          setNotice(text);
+        }}
+        customerId={passwordId}
       />
     </DaylightAdminPage>
   );
