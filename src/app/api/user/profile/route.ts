@@ -190,13 +190,19 @@ export async function GET(request: NextRequest) {
           // M-1: when set, the account must enable 2FA by this date (shown
           // as a reminder in the app); null once it's enabled.
           twoFactorRequiredBy:
-            twoFactorRequirement(user.role, twoFactorEnabled) === "satisfied"
+            twoFactorRequirement(
+              user.role,
+              twoFactorEnabled,
+              new Date(),
+              login?.email,
+            ) === "satisfied"
               ? null
               : twoFactorEnforceFrom().toISOString(),
           // M-1: 2FA is enforced for this role, so it can't be turned off
           // (the disable route refuses); settings offers replacing it instead.
           twoFactorMandatory:
-            twoFactorRequirement(user.role, false) === "enforced",
+            twoFactorRequirement(user.role, false, new Date(), login?.email) ===
+            "enforced",
         },
         subaccounts: luxorSubaccounts,
         recentActivities,
