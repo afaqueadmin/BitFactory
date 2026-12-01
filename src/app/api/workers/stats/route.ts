@@ -7,8 +7,8 @@ import { createBraiinsClient, BraiinsError } from "@/lib/braiins";
 import {
   selectRequestedSubaccounts,
   joinSubaccountNames,
-  countDistinctWorkers,
 } from "@/lib/luxorSubaccounts";
+import { pickWorkerForMiner } from "@/lib/luxorWorkerDedupe";
 import { simRoute } from "@/lib/simulation/context";
 import { loadSimLiveWorker } from "@/lib/simulation/data";
 
@@ -142,11 +142,32 @@ export async function GET(request: NextRequest) {
           },
         );
 
-        // Not total_active/total_inactive: those double-count a miner that
-        // moved between the selected subaccounts.
-        const { active, inactive } = countDistinctWorkers(
-          workersData.workers || [],
-        );
+        // Count the user's own miners, as the Miners page does - not every
+        // worker in the subaccount: a miner reassigned to another customer
+        // stays listed there as INACTIVE. pickWorkerForMiner handles twins
+        // left by a move between the selected subaccounts.
+        const workers = workersData.workers || [];
+        const miners = await prisma.miner.findMany({
+          where: { userId, isDeleted: false, pool: { name: "Luxor" } },
+          select: { name: true, status: true },
+        });
+        let active = 0;
+        let inactive = 0;
+        for (const miner of miners) {
+          // The Miners page shows these as their own states, not active or
+          // inactive.
+          if (
+            miner.status === "DEPLOYMENT_IN_PROGRESS" ||
+            miner.status === "UNDER_MAINTENANCE"
+          ) {
+            continue;
+          }
+          if (pickWorkerForMiner(workers, miner.name)?.status === "ACTIVE") {
+            active++;
+          } else {
+            inactive++;
+          }
+        }
 
         console.log(
           `[Workers Stats API] Luxor: ${active} active, ${inactive} inactive`,
