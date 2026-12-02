@@ -71,7 +71,7 @@ async function migrate(client) {
     .readdirSync(path.join(__dirname, "..", "prisma", "migrations"), {
       withFileTypes: true,
     })
-    .filter((d) => d.isDirectory() && d.name !== MIGRATION_NAME)
+    .filter((d) => d.isDirectory() && d.name < MIGRATION_NAME)
     .map((d) => d.name);
   const recorded = (
     await client.query(
