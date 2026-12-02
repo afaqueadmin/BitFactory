@@ -302,11 +302,11 @@ export default function PaybackAnalysisSettingsPage() {
               <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                 <TextField
                   fullWidth
-                  label="S21 Pro Monthly Invoicing Amount ($)"
+                  label="S21 Pro Standard Monthly Amount ($)"
                   type="number"
                   value={formData.s21proMonthlyInvoicingAmount}
                   onChange={handleChange("s21proMonthlyInvoicingAmount")}
-                  helperText="Total monthly invoice amount"
+                  helperText="Used when no location rate is set"
                   inputProps={{ step: "0.01", min: "0" }}
                   InputLabelProps={{ sx: { color: `${d.action} !important` } }}
                 />
@@ -367,11 +367,11 @@ export default function PaybackAnalysisSettingsPage() {
               <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                 <TextField
                   fullWidth
-                  label="S21 XP Monthly Invoicing Amount ($)"
+                  label="S21 XP Standard Monthly Amount ($)"
                   type="number"
                   value={formData.s21xpMonthlyInvoicingAmount}
                   onChange={handleChange("s21xpMonthlyInvoicingAmount")}
-                  helperText="Total monthly invoice amount"
+                  helperText="Used when no location rate is set"
                   inputProps={{ step: "0.01", min: "0" }}
                   InputLabelProps={{ sx: { color: `${d.warning} !important` } }}
                 />

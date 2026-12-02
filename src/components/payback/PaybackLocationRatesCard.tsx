@@ -50,7 +50,7 @@ const toCells = (rows: RateRow[]): Cells =>
 /**
  * CLIENT payback monthly bill per location (Space) and miner model: the
  * defaults for every client, or one client's own rates. A blank cell
- * inherits (client -> default -> the global Monthly Invoicing Amount).
+ * inherits (client -> default -> the global Standard Monthly Amount).
  */
 export default function PaybackLocationRatesCard({
   globalAmounts,
@@ -164,7 +164,7 @@ export default function PaybackLocationRatesCard({
       <Typography sx={{ mb: 2, fontSize: 13, color: d.muted }}>
         Monthly invoicing amount per miner at each location. Pick a client to
         give them their own rates. A blank cell uses the
-        {client ? " location's default rate, then the" : ""} Monthly Invoicing
+        {client ? " location's default rate, then the" : ""} Standard Monthly
         Amount above.
       </Typography>
 
