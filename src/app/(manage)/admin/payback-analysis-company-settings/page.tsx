@@ -22,6 +22,7 @@ import {
   DaylightPageHeader,
   useDaylightAdminSx,
 } from "@/components/daylight/AdminPage";
+import PaybackLocationRatesCard from "@/components/payback/PaybackLocationRatesCard";
 
 interface PaybackConfig {
   id: number;
@@ -268,11 +269,11 @@ export default function PaybackAnalysisCompanySettingsPage() {
               <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                 <TextField
                   fullWidth
-                  label="S21 Pro Machine Cost ($)"
+                  label="S21 Pro Standard Machine Cost ($)"
                   type="number"
                   value={formData.s21proMachineCost}
                   onChange={handleChange("s21proMachineCost")}
-                  helperText="Upfront cost of a company-owned S21 Pro miner"
+                  helperText="Used when no location rate is set"
                   inputProps={{ step: "0.01", min: "0" }}
                   InputLabelProps={{ sx: { color: `${d.action} !important` } }}
                 />
@@ -308,7 +309,7 @@ export default function PaybackAnalysisCompanySettingsPage() {
                   type="number"
                   value={formData.s21proHostingCharges}
                   onChange={handleChange("s21proHostingCharges")}
-                  helperText="Cost per kilowatt-hour for hosting"
+                  helperText="Display only - shown on the payback page, not used in calculations"
                   inputProps={{ step: "0.00001", min: "0" }}
                   InputLabelProps={{ sx: { color: `${d.action} !important` } }}
                 />
@@ -316,11 +317,11 @@ export default function PaybackAnalysisCompanySettingsPage() {
               <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                 <TextField
                   fullWidth
-                  label="S21 Pro Monthly Hosting/Operating Cost ($)"
+                  label="S21 Pro Standard Monthly Operating Cost ($)"
                   type="number"
                   value={formData.s21proMonthlyInvoicingAmount}
                   onChange={handleChange("s21proMonthlyInvoicingAmount")}
-                  helperText="Total monthly hosting/electricity cost for company-owned miners"
+                  helperText="Used when no location rate is set"
                   inputProps={{ step: "0.01", min: "0" }}
                   InputLabelProps={{ sx: { color: `${d.action} !important` } }}
                 />
@@ -332,7 +333,7 @@ export default function PaybackAnalysisCompanySettingsPage() {
                   type="number"
                   value={formData.s21proPowerConsumption}
                   onChange={handleChange("s21proPowerConsumption")}
-                  helperText="Power consumption per miner"
+                  helperText="Display only - shown on the payback page, not used in calculations"
                   inputProps={{ step: "0.0001", min: "0" }}
                   InputLabelProps={{ sx: { color: `${d.action} !important` } }}
                 />
@@ -345,11 +346,11 @@ export default function PaybackAnalysisCompanySettingsPage() {
               <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                 <TextField
                   fullWidth
-                  label="S21 XP Machine Cost ($)"
+                  label="S21 XP Standard Machine Cost ($)"
                   type="number"
                   value={formData.s21xpMachineCost}
                   onChange={handleChange("s21xpMachineCost")}
-                  helperText="Upfront cost of a company-owned S21 XP miner"
+                  helperText="Used when no location rate is set"
                   inputProps={{ step: "0.01", min: "0" }}
                   InputLabelProps={{ sx: { color: `${d.warning} !important` } }}
                 />
@@ -385,7 +386,7 @@ export default function PaybackAnalysisCompanySettingsPage() {
                   type="number"
                   value={formData.s21xpHostingCharges}
                   onChange={handleChange("s21xpHostingCharges")}
-                  helperText="Cost per kilowatt-hour for hosting"
+                  helperText="Display only - shown on the payback page, not used in calculations"
                   inputProps={{ step: "0.00001", min: "0" }}
                   InputLabelProps={{ sx: { color: `${d.warning} !important` } }}
                 />
@@ -393,11 +394,11 @@ export default function PaybackAnalysisCompanySettingsPage() {
               <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                 <TextField
                   fullWidth
-                  label="S21 XP Monthly Hosting/Operating Cost ($)"
+                  label="S21 XP Standard Monthly Operating Cost ($)"
                   type="number"
                   value={formData.s21xpMonthlyInvoicingAmount}
                   onChange={handleChange("s21xpMonthlyInvoicingAmount")}
-                  helperText="Total monthly hosting/electricity cost for company-owned miners"
+                  helperText="Used when no location rate is set"
                   inputProps={{ step: "0.01", min: "0" }}
                   InputLabelProps={{ sx: { color: `${d.warning} !important` } }}
                 />
@@ -409,7 +410,7 @@ export default function PaybackAnalysisCompanySettingsPage() {
                   type="number"
                   value={formData.s21xpPowerConsumption}
                   onChange={handleChange("s21xpPowerConsumption")}
-                  helperText="Power consumption per miner"
+                  helperText="Display only - shown on the payback page, not used in calculations"
                   inputProps={{ step: "0.0001", min: "0" }}
                   InputLabelProps={{ sx: { color: `${d.warning} !important` } }}
                 />
@@ -455,7 +456,7 @@ export default function PaybackAnalysisCompanySettingsPage() {
               type="number"
               value={formData.breakevenBtcPrice}
               onChange={handleChange("breakevenBtcPrice")}
-              helperText="BTC price for breakeven scenario"
+              helperText="Fallback only - used when breakeven can't be calculated"
               inputProps={{ step: "0.01", min: "0" }}
             />
           </Grid>
@@ -505,6 +506,20 @@ export default function PaybackAnalysisCompanySettingsPage() {
           </Box>
         )}
       </Paper>
+
+      <PaybackLocationRatesCard
+        profile="COMPANY"
+        standard={{
+          monthlyAmount: {
+            S21PRO: config?.s21proMonthlyInvoicingAmount,
+            S21XP: config?.s21xpMonthlyInvoicingAmount,
+          },
+          machineCost: {
+            S21PRO: config?.s21proMachineCost,
+            S21XP: config?.s21xpMachineCost,
+          },
+        }}
+      />
     </DaylightAdminPage>
   );
 }

@@ -7,6 +7,8 @@ import {
   PaybackHistoryRange,
 } from "@/lib/helpers/paybackHistoryRange";
 import { resolvePaybackAccountType } from "@/lib/helpers/paybackAccountType";
+import { resolveDataOwnerId } from "@/lib/guildScope";
+import { locationBreakevenAdjuster } from "@/lib/paybackLocationRateService";
 
 /**
  * GET /api/payback-history?range=30D|90D|1Y|ALL&miner=S21PRO|S21XP
@@ -15,6 +17,9 @@ import { resolvePaybackAccountType } from "@/lib/helpers/paybackAccountType";
  * "Buy BTC vs Mine BTC" chart. Any authenticated user. Reads CLIENT
  * fields by default, or COMPANY fields for self-mining accounts
  * (User.segment === "SELF_MINING") — same rule as /api/payback-config.
+ * With &spaceId= and a location monthly rate set for it (the account's own
+ * profile: CLIENT or COMPANY), breakevens are recomputed from each day's
+ * stored hashprice with that monthly bill.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -26,7 +31,8 @@ export async function GET(request: NextRequest) {
     let userId: string;
     try {
       const decoded = await verifyJwtToken(token);
-      userId = decoded.userId;
+      // A Guildmember sees the guild's (the Guildmaster's) data.
+      userId = await resolveDataOwnerId(decoded);
     } catch (error) {
       console.error("[Payback History API] Token verification failed:", error);
       return NextResponse.json({ error: "Invalid token" }, { status: 401 });
@@ -59,6 +65,13 @@ export async function GET(request: NextRequest) {
       orderBy: { date: "asc" },
     });
 
+    const atLocationBill = await locationBreakevenAdjuster(
+      accountType === "SELF_MINING" ? "COMPANY" : "CLIENT",
+      request.nextUrl.searchParams.get("spaceId"),
+      miner,
+      userId,
+    );
+
     const data = snapshots.map((snapshot) => {
       const stockOsBreakeven =
         accountType === "SELF_MINING"
@@ -81,8 +94,16 @@ export async function GET(request: NextRequest) {
       return {
         date: snapshot.date.toISOString().slice(0, 10),
         btcPriceUsd: Number(snapshot.btcCloseUsd),
-        stockOsBreakeven: Number(stockOsBreakeven),
-        customOsBreakeven: Number(customOsBreakeven),
+        stockOsBreakeven: atLocationBill(
+          Number(stockOsBreakeven),
+          Number(snapshot.hashpriceBtcPerPhDay),
+          "STOCK",
+        ),
+        customOsBreakeven: atLocationBill(
+          Number(customOsBreakeven),
+          Number(snapshot.hashpriceBtcPerPhDay),
+          "CUSTOM",
+        ),
         hashpriceBtcPerPhDay: Number(snapshot.hashpriceBtcPerPhDay),
       };
     });

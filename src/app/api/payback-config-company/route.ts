@@ -5,6 +5,7 @@ import {
 } from "@/lib/auth/authorization";
 import { prisma } from "@/lib/prisma";
 import { serializePaybackConfig } from "@/lib/paybackConfigHelpers";
+import { loadLocationRates } from "@/lib/paybackLocationRateService";
 
 /**
  * GET /api/payback-config-company
@@ -37,7 +38,10 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: serializePaybackConfig(config),
+      data: {
+        ...serializePaybackConfig(config),
+        locationRates: await loadLocationRates("COMPANY", null),
+      },
       userRole: userRole,
     });
   } catch (error) {

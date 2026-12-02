@@ -25,6 +25,7 @@ import {
   Alert,
   TextField,
   InputAdornment,
+  MenuItem,
   useMediaQuery,
 } from "@mui/material";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
@@ -56,6 +57,7 @@ import {
   calculateStrategy3Values,
 } from "@/lib/helpers/paybackCalculations";
 import { usePaybackHistory } from "@/hooks/usePaybackHistory";
+import { ResolvedLocationRate } from "@/lib/helpers/paybackLocationRates";
 import {
   BASE_CASE_HALVINGS,
   LIFETIME_BTC_NOTE,
@@ -132,6 +134,8 @@ interface PaybackConfigData {
   s21xpHashrateLuxos: number;
   breakevenBtcPrice: number;
   invoicedAmount: number;
+  /** CLIENT only: locations with a monthly bill set (null = use global). */
+  locationRates?: ResolvedLocationRate[];
 }
 
 /** A label/value pair in the config summary fact sheet. */
@@ -220,6 +224,14 @@ export default function PaybackAnalysisPage() {
 
   // Miner selector state
   const [selectedMiner, setSelectedMiner] = useState<MinerModel>("S21PRO");
+
+  // Location whose monthly bill is used ("" = standard rate)
+  const [selectedSpaceId, setSelectedSpaceId] = useState<string>("");
+  const selectedLocation =
+    config?.locationRates?.find((l) => l.spaceId === selectedSpaceId) ?? null;
+  // The picked location fixes the machine cost, so the capital input is moot.
+  const locationSetsMachineCost =
+    selectedLocation?.machineCost[selectedMiner] != null;
 
   // Which half of the analysis is on screen: the scenario grid, or the charts.
   const [viewMode, setViewMode] = useState<ViewMode>("TABLE");
@@ -459,9 +471,14 @@ export default function PaybackAnalysisPage() {
         };
       }
       const isXp = miner === "S21XP";
-      const hosting = isXp
-        ? config.s21xpMonthlyInvoicingAmount
-        : config.s21proMonthlyInvoicingAmount;
+      const hosting =
+        selectedLocation?.bill[miner] ??
+        (isXp
+          ? config.s21xpMonthlyInvoicingAmount
+          : config.s21proMonthlyInvoicingAmount);
+      // A machine cost set for the picked location replaces the standard
+      // capital (client: invoiced − bill; self-mining: machine cost).
+      const locationMachineCost = selectedLocation?.machineCost[miner] ?? null;
       // Self-mining accounts have no client invoice to offset — use the
       // machine cost for that model instead. The typed-in value drives the
       // analysis straight away; the stored one stands in while the field is
@@ -473,10 +490,13 @@ export default function PaybackAnalysisPage() {
         ? config.s21xpMachineCost
         : config.s21proMachineCost;
       const purchase = isSelfMining
-        ? Number.isFinite(enteredMachineCost) && enteredMachineCost >= 0
-          ? enteredMachineCost
-          : storedMachineCost
-        : parseFloat(editableInvoicedAmount || "0");
+        ? (locationMachineCost ??
+          (Number.isFinite(enteredMachineCost) && enteredMachineCost >= 0
+            ? enteredMachineCost
+            : storedMachineCost))
+        : locationMachineCost !== null
+          ? locationMachineCost + hosting
+          : parseFloat(editableInvoicedAmount || "0");
 
       return {
         hosting,
@@ -502,6 +522,7 @@ export default function PaybackAnalysisPage() {
       editableInvoicedAmount,
       editableS21ProMachineCost,
       editableS21XpMachineCost,
+      selectedLocation,
     ],
   );
 
@@ -625,6 +646,7 @@ export default function PaybackAnalysisPage() {
     "CLIENT",
     selectedMiner,
     "1Y",
+    selectedLocation?.spaceId,
   );
   const baseCases = useMemo(
     () =>
@@ -1277,12 +1299,36 @@ export default function PaybackAnalysisPage() {
             options={OS_OPTIONS}
           />
 
+          {(config?.locationRates?.length ?? 0) > 0 && (
+            <TextField
+              select
+              label="Location"
+              value={selectedLocation ? selectedSpaceId : ""}
+              onChange={(e) => setSelectedSpaceId(e.target.value)}
+              size="small"
+              SelectProps={{ displayEmpty: true }}
+              InputLabelProps={{ shrink: true }}
+              sx={{ width: { xs: "100%", sm: "220px" }, ...inputSx }}
+            >
+              <MenuItem value="">Standard rate</MenuItem>
+              {config?.locationRates?.map((l) => (
+                <MenuItem key={l.spaceId} value={l.spaceId}>
+                  {l.label}
+                </MenuItem>
+              ))}
+            </TextField>
+          )}
+
           {!isSelfMining && (
             <TextField
               label="Invoiced Amount"
               type="number"
               value={editableInvoicedAmount}
               onChange={(e) => setEditableInvoicedAmount(e.target.value)}
+              disabled={locationSetsMachineCost}
+              helperText={
+                locationSetsMachineCost ? "Set by location" : undefined
+              }
               size="small"
               InputProps={{
                 startAdornment: (
@@ -1300,6 +1346,10 @@ export default function PaybackAnalysisPage() {
               type="number"
               value={editableActiveMachineCost}
               onChange={(e) => setEditableActiveMachineCost(e.target.value)}
+              disabled={locationSetsMachineCost}
+              helperText={
+                locationSetsMachineCost ? "Set by location" : undefined
+              }
               size="small"
               InputProps={{
                 startAdornment: (
@@ -1418,6 +1468,9 @@ export default function PaybackAnalysisPage() {
             value={formatValue(machineCost, "currency")}
           />
           <Fact label="Current Miner" value={MINER_LABELS[selectedMiner]} />
+          {selectedLocation && (
+            <Fact label="Location" value={selectedLocation.label} />
+          )}
           <Fact label="Current OS" value={OS_LABELS[selectedOS]} />
           <Fact
             label={`${MINER_LABELS[selectedMiner]} Hashrate`}
@@ -1457,6 +1510,7 @@ export default function PaybackAnalysisPage() {
               miner={selectedMiner}
               os={selectedOS}
               depreciation={chartDepreciation}
+              spaceId={selectedLocation?.spaceId}
             />
           }
         />
@@ -1470,6 +1524,7 @@ export default function PaybackAnalysisPage() {
             miner={selectedMiner}
             os={selectedOS}
             depreciation={chartDepreciation}
+            spaceId={selectedLocation?.spaceId}
           />
 
           {/* Data table — horizontally scrollable on mobile */}

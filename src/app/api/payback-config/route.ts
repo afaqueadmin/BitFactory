@@ -7,6 +7,7 @@ import {
   serializePaybackConfig,
 } from "@/lib/paybackConfigHelpers";
 import { resolvePaybackAccountType } from "@/lib/helpers/paybackAccountType";
+import { loadLocationRates } from "@/lib/paybackLocationRateService";
 
 /**
  * GET /api/payback-config
@@ -57,6 +58,7 @@ export async function GET(request: NextRequest) {
         data: {
           ...serializePaybackConfig(companyConfig),
           invoicedAmount: 0,
+          locationRates: await loadLocationRates("COMPANY", null),
         },
         userRole,
         accountType,
@@ -81,6 +83,8 @@ export async function GET(request: NextRequest) {
     const responseData = {
       ...serializePaybackConfig(config),
       invoicedAmount: Number(user.invoicedAmount),
+      // Locations with a value set (this client's own, else the default).
+      locationRates: await loadLocationRates("CLIENT", userId),
     };
 
     return NextResponse.json({
