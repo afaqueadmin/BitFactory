@@ -22,6 +22,7 @@ import {
   DaylightPageHeader,
   useDaylightAdminSx,
 } from "@/components/daylight/AdminPage";
+import PaybackLocationRatesCard from "@/components/payback/PaybackLocationRatesCard";
 
 interface PaybackConfig {
   id: number;
@@ -491,6 +492,13 @@ export default function PaybackAnalysisSettingsPage() {
           </Box>
         )}
       </Paper>
+
+      <PaybackLocationRatesCard
+        globalAmounts={{
+          S21PRO: config?.s21proMonthlyInvoicingAmount ?? "",
+          S21XP: config?.s21xpMonthlyInvoicingAmount ?? "",
+        }}
+      />
     </DaylightAdminPage>
   );
 }

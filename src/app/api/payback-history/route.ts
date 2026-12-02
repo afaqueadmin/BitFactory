@@ -7,6 +7,9 @@ import {
   PaybackHistoryRange,
 } from "@/lib/helpers/paybackHistoryRange";
 import { resolvePaybackAccountType } from "@/lib/helpers/paybackAccountType";
+import { resolveDataOwnerId } from "@/lib/guildScope";
+import { calculateBreakevenBtcPrice } from "@/lib/helpers/paybackCalculations";
+import { resolveRate } from "@/lib/helpers/paybackLocationRates";
 
 /**
  * GET /api/payback-history?range=30D|90D|1Y|ALL&miner=S21PRO|S21XP
@@ -15,6 +18,8 @@ import { resolvePaybackAccountType } from "@/lib/helpers/paybackAccountType";
  * "Buy BTC vs Mine BTC" chart. Any authenticated user. Reads CLIENT
  * fields by default, or COMPANY fields for self-mining accounts
  * (User.segment === "SELF_MINING") — same rule as /api/payback-config.
+ * With &spaceId= (CLIENT only) and a location rate set for it, breakevens
+ * are recomputed from each day's stored hashprice with that monthly bill.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -26,7 +31,8 @@ export async function GET(request: NextRequest) {
     let userId: string;
     try {
       const decoded = await verifyJwtToken(token);
-      userId = decoded.userId;
+      // A Guildmember sees the guild's (the Guildmaster's) data.
+      userId = await resolveDataOwnerId(decoded);
     } catch (error) {
       console.error("[Payback History API] Token verification failed:", error);
       return NextResponse.json({ error: "Invalid token" }, { status: 401 });
@@ -59,6 +65,64 @@ export async function GET(request: NextRequest) {
       orderBy: { date: "asc" },
     });
 
+    const spaceId = request.nextUrl.searchParams.get("spaceId");
+    const locationBill =
+      spaceId && accountType === "CLIENT"
+        ? resolveRate(
+            (
+              await prisma.paybackLocationRate.findMany({
+                where: {
+                  spaceId,
+                  minerModel: miner,
+                  OR: [{ userId: null }, { userId }],
+                },
+              })
+            ).map((r) => ({ ...r, monthlyAmount: Number(r.monthlyAmount) })),
+            spaceId,
+            miner,
+            userId,
+          )
+        : null;
+    const clientConfig =
+      locationBill !== null
+        ? await prisma.paybackConfig.findFirst({
+            where: { profileType: "CLIENT" },
+          })
+        : null;
+    // Breakeven at the location's bill with that day's reward; the stored
+    // value stays when the day has no usable hashprice.
+    const atLocationBill = (
+      stored: number,
+      hashprice: number,
+      os: "STOCK" | "CUSTOM",
+    ): number => {
+      if (locationBill === null || !clientConfig || !(hashprice > 0)) {
+        return stored;
+      }
+      const pro = miner === "S21PRO";
+      const th = Number(
+        os === "STOCK"
+          ? pro
+            ? clientConfig.s21proHashrateStockOs
+            : clientConfig.s21xpHashrateStockOs
+          : pro
+            ? clientConfig.s21proHashrateLuxos
+            : clientConfig.s21xpHashrateLuxos,
+      );
+      const commission = Number(
+        os === "STOCK"
+          ? clientConfig.poolCommissionStockOs
+          : clientConfig.poolCommissionLuxos,
+      );
+      return calculateBreakevenBtcPrice(
+        locationBill,
+        hashprice,
+        th,
+        commission,
+        stored,
+      );
+    };
+
     const data = snapshots.map((snapshot) => {
       const stockOsBreakeven =
         accountType === "SELF_MINING"
@@ -81,8 +145,16 @@ export async function GET(request: NextRequest) {
       return {
         date: snapshot.date.toISOString().slice(0, 10),
         btcPriceUsd: Number(snapshot.btcCloseUsd),
-        stockOsBreakeven: Number(stockOsBreakeven),
-        customOsBreakeven: Number(customOsBreakeven),
+        stockOsBreakeven: atLocationBill(
+          Number(stockOsBreakeven),
+          Number(snapshot.hashpriceBtcPerPhDay),
+          "STOCK",
+        ),
+        customOsBreakeven: atLocationBill(
+          Number(customOsBreakeven),
+          Number(snapshot.hashpriceBtcPerPhDay),
+          "CUSTOM",
+        ),
         hashpriceBtcPerPhDay: Number(snapshot.hashpriceBtcPerPhDay),
       };
     });

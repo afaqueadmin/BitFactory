@@ -7,6 +7,7 @@ import {
   serializePaybackConfig,
 } from "@/lib/paybackConfigHelpers";
 import { resolvePaybackAccountType } from "@/lib/helpers/paybackAccountType";
+import { resolveLocationRates } from "@/lib/helpers/paybackLocationRates";
 
 /**
  * GET /api/payback-config
@@ -78,9 +79,26 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // Locations with a monthly bill set (this client's own, else the default).
+    const [spaces, rateRows] = await Promise.all([
+      prisma.space.findMany({
+        select: { id: true, name: true, location: true },
+        orderBy: { name: "asc" },
+      }),
+      prisma.paybackLocationRate.findMany({
+        where: { OR: [{ userId: null }, { userId }] },
+      }),
+    ]);
+    const locationRates = resolveLocationRates(
+      spaces,
+      rateRows.map((r) => ({ ...r, monthlyAmount: Number(r.monthlyAmount) })),
+      userId,
+    ).filter((l) => l.S21PRO !== null || l.S21XP !== null);
+
     const responseData = {
       ...serializePaybackConfig(config),
       invoicedAmount: Number(user.invoicedAmount),
+      locationRates,
     };
 
     return NextResponse.json({

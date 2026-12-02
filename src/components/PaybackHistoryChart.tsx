@@ -79,6 +79,8 @@ interface PaybackHistoryChartProps {
     hashrateTh: number;
     poolCommission: number;
   };
+  /** CLIENT only: breakevens at this location's monthly bill. */
+  spaceId?: string | null;
 }
 
 interface TooltipEntry {
@@ -95,6 +97,7 @@ export default function PaybackHistoryChart({
   height = 320,
   daylight = false,
   depreciation,
+  spaceId,
 }: PaybackHistoryChartProps) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
@@ -110,11 +113,17 @@ export default function PaybackHistoryChart({
     profile,
     miner,
     range,
+    spaceId,
   );
 
   // Yearly average stays on the last 365 days whatever range is shown, so it
   // matches the base case the payback tables highlight.
-  const { historyData: yearHistory } = usePaybackHistory(profile, miner, "1Y");
+  const { historyData: yearHistory } = usePaybackHistory(
+    profile,
+    miner,
+    "1Y",
+    spaceId,
+  );
   const yearlyAdvantage = useMemo(
     () => calculateAverageMiningAdvantage(yearHistory, os),
     [yearHistory, os],

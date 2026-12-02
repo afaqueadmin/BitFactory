@@ -22,6 +22,8 @@ export const usePaybackHistory = (
   profile: PaybackHistoryProfile,
   miner: MinerModel,
   range: PaybackHistoryRange,
+  /** CLIENT only: breakevens at this location's monthly bill. */
+  spaceId?: string | null,
 ) => {
   const endpoint =
     profile === "COMPANY"
@@ -34,9 +36,10 @@ export const usePaybackHistory = (
     isError,
     error,
   } = useQuery<PaybackHistoryResponse>({
-    queryKey: ["payback-history", profile, miner, range],
+    queryKey: ["payback-history", profile, miner, range, spaceId ?? null],
     queryFn: async () => {
       const params = new URLSearchParams({ range, miner });
+      if (spaceId) params.set("spaceId", spaceId);
       const fetchResponse = await fetch(`${endpoint}?${params}`, {
         method: "GET",
         headers: { "Content-Type": "application/json" },
