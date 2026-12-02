@@ -72,6 +72,17 @@ export async function POST(request: NextRequest) {
     }
     const email = canonicalEmail(rawEmail);
 
+    // Staff access comes from custom roles now (/roles): new staff accounts
+    // are STAFF; ADMIN and ACCOUNTING stay only for the undo path.
+    if (role === "ADMIN" || role === "ACCOUNTING") {
+      return NextResponse.json(
+        {
+          error:
+            "Create a Staff account and give it a role on the Roles page instead",
+        },
+        { status: 400 },
+      );
+    }
     const createsStaff = isStaffRole(role);
     if (
       !auth.permissions.has(
@@ -79,14 +90,6 @@ export async function POST(request: NextRequest) {
       )
     ) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
-    }
-    // shortcut: STAFF accounts are refused until RBAC stage 5 wires STAFF into
-    // staffRoles, the proxy, 2FA and Access Rules; remove this then.
-    if (role === "STAFF") {
-      return NextResponse.json(
-        { error: "STAFF accounts can't be created yet" },
-        { status: 400 },
-      );
     }
 
     // franchiseeId is only applicable to CLIENT users (null = direct BitFactory

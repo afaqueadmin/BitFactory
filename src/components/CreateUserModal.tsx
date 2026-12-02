@@ -1,5 +1,6 @@
 "use client";
 
+import { can } from "@/lib/auth/can";
 import React, { useState, useEffect } from "react";
 import {
   Dialog,
@@ -392,11 +393,10 @@ export default function CreateUserModal({
               >
                 <MenuItem value="CLIENT">Client</MenuItem>
                 <MenuItem value="SIMULATED">Simulated</MenuItem>
-                {user && user.role === "SUPER_ADMIN" && (
-                  <MenuItem value="ADMIN">Admin</MenuItem>
-                )}
-                {user && user.role === "SUPER_ADMIN" && (
-                  <MenuItem value="ACCOUNTING">Accounting</MenuItem>
+                {/* Staff: no access of its own; give it roles on /roles
+                    ("Admin", "Accounting" or a narrower one). */}
+                {can(user, "customers.create_staff") && (
+                  <MenuItem value="STAFF">Staff</MenuItem>
                 )}
               </Select>
             </FormControl>

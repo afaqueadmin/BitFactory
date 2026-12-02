@@ -18,10 +18,13 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import SimulationSettingsCard from "@/components/simulation/SimulationSettingsCard";
 import SimulatedLedgerDialog from "@/components/simulation/SimulatedLedgerDialog";
+import ChangePasswordModal from "@/components/ChangePasswordModal";
 import { formatValue } from "@/lib/helpers/formatValue";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import Segmented from "@/components/daylight/Segmented";
 import { useDaylight } from "@/lib/daylight";
+import { useUser } from "@/lib/hooks";
+import { can } from "@/lib/auth/can";
 import {
   DaylightAdminPage,
   DaylightLoading,
@@ -75,6 +78,7 @@ const csvCell = (value: string | null) =>
  */
 export default function SimulatedAccountsPage() {
   const { d } = useDaylight();
+  const { user } = useUser();
   const ds = useDaylightAdminSx();
   const [accounts, setAccounts] = useState<SimulatedAccount[]>([]);
   const [requests, setRequests] = useState<SimulationRequest[]>([]);
@@ -85,6 +89,7 @@ export default function SimulatedAccountsPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [ledgerId, setLedgerId] = useState<string | null>(null);
+  const [passwordId, setPasswordId] = useState<string | null>(null);
 
   const visible = accounts.filter(
     (a) => statusFilter === "all" || a.active === (statusFilter === "active"),
@@ -334,22 +339,26 @@ export default function SimulatedAccountsPage() {
                       align="right"
                       sx={{ "&&&": { whiteSpace: "nowrap", py: "8px" } }}
                     >
-                      <Button
-                        size="small"
-                        onClick={() => handleRequest(r, "approve")}
-                        disabled={busyId === r.id}
-                        sx={ds.textBtnSx("success")}
-                      >
-                        Approve
-                      </Button>
-                      <Button
-                        size="small"
-                        onClick={() => handleRequest(r, "decline")}
-                        disabled={busyId === r.id}
-                        sx={ds.textBtnSx("danger")}
-                      >
-                        Decline
-                      </Button>
+                      {can(user, "simulated_accounts.review_requests") && (
+                        <>
+                          <Button
+                            size="small"
+                            onClick={() => handleRequest(r, "approve")}
+                            disabled={busyId === r.id}
+                            sx={ds.textBtnSx("success")}
+                          >
+                            Approve
+                          </Button>
+                          <Button
+                            size="small"
+                            onClick={() => handleRequest(r, "decline")}
+                            disabled={busyId === r.id}
+                            sx={ds.textBtnSx("danger")}
+                          >
+                            Decline
+                          </Button>
+                        </>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -451,26 +460,41 @@ export default function SimulatedAccountsPage() {
                         >
                           Ledger
                         </Button>
-                        <Button
-                          size="small"
-                          href={`/customers/${a.id}/wallet-email`}
-                          target="_blank"
-                          rel="noopener"
-                          sx={ds.textBtnSx()}
-                        >
-                          Email wallet
-                        </Button>
-                        {a.active && (
+                        {can(user, "customers.send_wallet_email") && (
                           <Button
                             size="small"
-                            onClick={() => handleConvert(a)}
-                            disabled={busyId === a.id}
+                            href={`/customers/${a.id}/wallet-email`}
+                            target="_blank"
+                            rel="noopener"
                             sx={ds.textBtnSx()}
                           >
-                            Convert to customer
+                            Email wallet
                           </Button>
                         )}
-                        {a.active ? (
+                        {can(user, "customers.reset_password") && (
+                          <Button
+                            size="small"
+                            onClick={() => setPasswordId(a.id)}
+                            sx={ds.textBtnSx()}
+                          >
+                            Change password
+                          </Button>
+                        )}
+                        {a.active &&
+                          can(user, "simulated_accounts.convert") && (
+                            <Button
+                              size="small"
+                              onClick={() => handleConvert(a)}
+                              disabled={busyId === a.id}
+                              sx={ds.textBtnSx()}
+                            >
+                              Convert to customer
+                            </Button>
+                          )}
+                        {!can(
+                          user,
+                          "simulated_accounts.edit_status",
+                        ) ? null : a.active ? (
                           <Button
                             size="small"
                             onClick={() => handleStatus(a, false)}
@@ -503,6 +527,17 @@ export default function SimulatedAccountsPage() {
         accountId={ledgerId}
         onClose={() => setLedgerId(null)}
         onChanged={load}
+      />
+
+      <ChangePasswordModal
+        open={passwordId !== null}
+        onClose={() => setPasswordId(null)}
+        onSuccess={(text) => {
+          setPasswordId(null);
+          setError(null);
+          setNotice(text);
+        }}
+        customerId={passwordId}
       />
     </DaylightAdminPage>
   );

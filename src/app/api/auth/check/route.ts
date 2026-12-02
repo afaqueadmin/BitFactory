@@ -116,6 +116,8 @@ export async function GET(request: NextRequest) {
             twoFactorRequirement(
               found.user.role,
               found.twoFactorAuth?.enabled ?? false,
+              new Date(),
+              found.email,
             ) === "enforced";
 
           if (found && !blockedByTwoFactorPolicy) {

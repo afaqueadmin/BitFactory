@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/contexts/auth-context";
+import { can } from "@/lib/auth/can";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -48,7 +49,7 @@ export default function PaymentSettingsPage() {
 
   // Redirect non-admin users
   useEffect(() => {
-    if (user && user.role !== "ADMIN" && user.role !== "ACCOUNTING") {
+    if (user && !can(user, "payment_settings.view")) {
       router.push("/dashboard");
     }
   }, [user, router]);
@@ -255,14 +256,16 @@ export default function PaymentSettingsPage() {
                 >
                   Cancel
                 </Button>
-                <Button
-                  variant="contained"
-                  onClick={handleSave}
-                  disabled={saving}
-                  startIcon={saving && <CircularProgress size={20} />}
-                >
-                  {saving ? "Saving..." : "Save Settings"}
-                </Button>
+                {can(user, "payment_settings.edit") && (
+                  <Button
+                    variant="contained"
+                    onClick={handleSave}
+                    disabled={saving}
+                    startIcon={saving && <CircularProgress size={20} />}
+                  >
+                    {saving ? "Saving..." : "Save Settings"}
+                  </Button>
+                )}
               </Box>
             </Box>
           </CardContent>

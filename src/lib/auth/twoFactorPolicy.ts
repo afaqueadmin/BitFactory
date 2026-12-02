@@ -17,6 +17,7 @@ const REQUIRED_ROLES = new Set([
   "SUPER_ADMIN",
   "ADMIN",
   "ACCOUNTING",
+  "STAFF",
   "FRANCHISEE",
   "CLIENT",
   "SIMULATED",
@@ -40,11 +41,30 @@ export type TwoFactorRequirement =
   /** Needs 2FA and the grace period is over. */
   | "enforced";
 
+/**
+ * Sign-in emails let off mandatory 2FA, set in TWO_FACTOR_EXEMPT_EMAILS
+ * (comma-separated). Per login, not per account: another login on the same
+ * account still needs 2FA. Matched like canonicalEmail (trim + lowercase);
+ * not imported from there so this file stays free of Prisma.
+ */
+export function isTwoFactorExempt(loginEmail?: string | null): boolean {
+  if (!loginEmail) return false;
+  const list = process.env.TWO_FACTOR_EXEMPT_EMAILS;
+  if (!list) return false;
+  const email = loginEmail.trim().toLowerCase();
+  return list
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .some((e) => e !== "" && e === email);
+}
+
 export function twoFactorRequirement(
   role: string,
   twoFactorEnabled: boolean,
   now: Date = new Date(),
+  loginEmail?: string | null,
 ): TwoFactorRequirement {
   if (twoFactorEnabled || !REQUIRED_ROLES.has(role)) return "satisfied";
+  if (isTwoFactorExempt(loginEmail)) return "satisfied";
   return now < twoFactorEnforceFrom() ? "grace" : "enforced";
 }

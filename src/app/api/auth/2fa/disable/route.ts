@@ -32,7 +32,19 @@ export async function POST(req: NextRequest) {
       where: { id: userId },
       select: { role: true },
     });
-    if (account && twoFactorRequirement(account.role, false) === "enforced") {
+    const signedInLogin = await prisma.userLogin.findUnique({
+      where: { id: loginId },
+      select: { email: true },
+    });
+    if (
+      account &&
+      twoFactorRequirement(
+        account.role,
+        false,
+        new Date(),
+        signedInLogin?.email,
+      ) === "enforced"
+    ) {
       return NextResponse.json(
         {
           error:
