@@ -9,13 +9,15 @@ import {
   isPaybackHistoryRange,
   PaybackHistoryRange,
 } from "@/lib/helpers/paybackHistoryRange";
+import { locationBreakevenAdjuster } from "@/lib/paybackLocationRateService";
 
 /**
- * GET /api/payback-history-company?range=30D|90D|1Y|ALL&miner=S21PRO|S21XP
+ * GET /api/payback-history-company?range=30D|90D|1Y|ALL&miner=S21PRO|S21XP[&spaceId=]
  *
  * Historical BTC price vs. COMPANY (self-mining) Stock/Custom OS breakeven
  * price series for the "Buy BTC vs Mine BTC" chart. Admin-only, matching
- * /api/payback-config-company.
+ * /api/payback-config-company. With spaceId and a COMPANY location monthly
+ * rate set there, breakevens are recomputed at that operating cost.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -40,18 +42,33 @@ export async function GET(request: NextRequest) {
       orderBy: { date: "asc" },
     });
 
+    const atLocationBill = await locationBreakevenAdjuster(
+      "COMPANY",
+      request.nextUrl.searchParams.get("spaceId"),
+      miner,
+      null,
+    );
+
     const data = snapshots.map((snapshot) => ({
       date: snapshot.date.toISOString().slice(0, 10),
       btcPriceUsd: Number(snapshot.btcCloseUsd),
-      stockOsBreakeven: Number(
-        miner === "S21XP"
-          ? snapshot.companyS21XpStockBreakeven
-          : snapshot.companyS21ProStockBreakeven,
+      stockOsBreakeven: atLocationBill(
+        Number(
+          miner === "S21XP"
+            ? snapshot.companyS21XpStockBreakeven
+            : snapshot.companyS21ProStockBreakeven,
+        ),
+        Number(snapshot.hashpriceBtcPerPhDay),
+        "STOCK",
       ),
-      customOsBreakeven: Number(
-        miner === "S21XP"
-          ? snapshot.companyS21XpCustomBreakeven
-          : snapshot.companyS21ProCustomBreakeven,
+      customOsBreakeven: atLocationBill(
+        Number(
+          miner === "S21XP"
+            ? snapshot.companyS21XpCustomBreakeven
+            : snapshot.companyS21ProCustomBreakeven,
+        ),
+        Number(snapshot.hashpriceBtcPerPhDay),
+        "CUSTOM",
       ),
       hashpriceBtcPerPhDay: Number(snapshot.hashpriceBtcPerPhDay),
     }));

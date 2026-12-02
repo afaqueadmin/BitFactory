@@ -494,9 +494,14 @@ export default function PaybackAnalysisSettingsPage() {
       </Paper>
 
       <PaybackLocationRatesCard
-        globalAmounts={{
-          S21PRO: config?.s21proMonthlyInvoicingAmount ?? "",
-          S21XP: config?.s21xpMonthlyInvoicingAmount ?? "",
+        profile="CLIENT"
+        standard={{
+          monthlyAmount: {
+            S21PRO: config?.s21proMonthlyInvoicingAmount,
+            S21XP: config?.s21xpMonthlyInvoicingAmount,
+          },
+          // A blank client machine cost is invoiced amount minus the bill.
+          machineCost: {},
         }}
       />
     </DaylightAdminPage>

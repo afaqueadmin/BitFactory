@@ -20,6 +20,8 @@ import { Save as SaveIcon } from "@mui/icons-material";
 import { MinerModel, MINER_LABELS } from "@/lib/helpers/paybackCalculations";
 import {
   PAYBACK_RATE_MODELS,
+  PaybackRateField,
+  PaybackRateProfile,
   PaybackRateSpace,
   spaceLabel,
 } from "@/lib/helpers/paybackLocationRates";
@@ -29,7 +31,8 @@ import { useDaylightAdminSx } from "@/components/daylight/AdminPage";
 interface RateRow {
   spaceId: string;
   minerModel: string;
-  monthlyAmount: number;
+  monthlyAmount: number | null;
+  machineCost: number | null;
 }
 
 interface ClientOption {
@@ -38,27 +41,42 @@ interface ClientOption {
   email: string;
 }
 
-type Cells = Record<string, string>; // `${spaceId}:${model}` -> typed value
+const FIELDS: PaybackRateField[] = ["monthlyAmount", "machineCost"];
 
-const cellKey = (spaceId: string, model: MinerModel) => `${spaceId}:${model}`;
+type Cells = Record<string, string>; // `${spaceId}:${model}:${field}` -> typed value
+
+const cellKey = (spaceId: string, model: MinerModel, field: PaybackRateField) =>
+  `${spaceId}:${model}:${field}`;
 
 const toCells = (rows: RateRow[]): Cells =>
   Object.fromEntries(
-    rows.map((r) => [`${r.spaceId}:${r.minerModel}`, String(r.monthlyAmount)]),
+    rows.flatMap((r) =>
+      FIELDS.filter((f) => r[f] !== null).map((f) => [
+        cellKey(r.spaceId, r.minerModel as MinerModel, f),
+        String(r[f]),
+      ]),
+    ),
   );
 
 /**
- * CLIENT payback monthly bill per location (Space) and miner model: the
- * defaults for every client, or one client's own rates. A blank cell
- * inherits (client -> default -> the global Standard Monthly Amount).
+ * Payback values per location (Space) and miner model: monthly bill and
+ * machine cost. CLIENT edits the defaults for every client or one client's
+ * own values; COMPANY (self-mining) has one shared set. A blank cell
+ * inherits: client -> location default -> the standard value above (CLIENT
+ * machine cost: the client's invoiced amount minus the bill).
  */
 export default function PaybackLocationRatesCard({
-  globalAmounts,
+  profile,
+  standard,
 }: {
-  globalAmounts: Record<MinerModel, string>;
+  profile: PaybackRateProfile;
+  /** The standard values above the card, shown as what a blank cell uses. */
+  standard: Record<PaybackRateField, Partial<Record<MinerModel, string>>>;
 }) {
   const { d } = useDaylight();
   const ds = useDaylightAdminSx();
+  const isClient = profile === "CLIENT";
+  const billName = isClient ? "Monthly" : "Operating cost";
   const [client, setClient] = useState<ClientOption | null>(null);
   const [clients, setClients] = useState<ClientOption[]>([]);
   const [spaces, setSpaces] = useState<PaybackRateSpace[]>([]);
@@ -91,8 +109,9 @@ export default function PaybackLocationRatesCard({
     let cancelled = false;
     setLoading(true);
     setError(null);
-    const params = client ? `?userId=${encodeURIComponent(client.id)}` : "";
-    fetch(`/api/admin/payback-location-rates${params}`)
+    const params = new URLSearchParams({ profile });
+    if (client) params.set("userId", client.id);
+    fetch(`/api/admin/payback-location-rates?${params}`)
       .then(async (res) => {
         const body = await res.json();
         if (!res.ok || !body.success) {
@@ -110,20 +129,20 @@ export default function PaybackLocationRatesCard({
     return () => {
       cancelled = true;
     };
-  }, [client, apply]);
+  }, [profile, client, apply]);
 
+  // One entry per space+model with only the fields that changed.
   const changed = spaces.flatMap((s) =>
-    PAYBACK_RATE_MODELS.filter(
-      (m) =>
-        (cells[cellKey(s.id, m)] ?? "").trim() !==
-        (saved[cellKey(s.id, m)] ?? ""),
-    ).map((m) => {
-      const value = (cells[cellKey(s.id, m)] ?? "").trim();
-      return {
-        spaceId: s.id,
-        minerModel: m,
-        monthlyAmount: value === "" ? null : Number(value),
-      };
+    PAYBACK_RATE_MODELS.flatMap((m) => {
+      const entry: Record<string, unknown> = { spaceId: s.id, minerModel: m };
+      let any = false;
+      for (const f of FIELDS) {
+        const value = (cells[cellKey(s.id, m, f)] ?? "").trim();
+        if (value === (saved[cellKey(s.id, m, f)] ?? "")) continue;
+        entry[f] = value === "" ? null : Number(value);
+        any = true;
+      }
+      return any ? [entry] : [];
     }),
   );
 
@@ -135,7 +154,11 @@ export default function PaybackLocationRatesCard({
       const res = await fetch("/api/admin/payback-location-rates", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: client?.id ?? null, rates: changed }),
+        body: JSON.stringify({
+          profile,
+          userId: client?.id ?? null,
+          rates: changed,
+        }),
       });
       const body = await res.json();
       if (!res.ok || !body.success) {
@@ -152,9 +175,14 @@ export default function PaybackLocationRatesCard({
   };
 
   // What a blank cell falls back to.
-  const inherited = (spaceId: string, model: MinerModel) =>
-    (client ? defaults[cellKey(spaceId, model)] : undefined) ??
-    globalAmounts[model];
+  const inherited = (
+    spaceId: string,
+    model: MinerModel,
+    field: PaybackRateField,
+  ) =>
+    (client ? defaults[cellKey(spaceId, model, field)] : undefined) ??
+    standard[field][model] ??
+    (isClient && field === "machineCost" ? "Invoiced − bill" : "");
 
   return (
     <Paper elevation={0} sx={{ ...ds.cardSx, ...ds.inputSx, mt: 3 }}>
@@ -162,29 +190,34 @@ export default function PaybackLocationRatesCard({
         Location Rates
       </Typography>
       <Typography sx={{ mb: 2, fontSize: 13, color: d.muted }}>
-        Monthly invoicing amount per miner at each location. Pick a client to
-        give them their own rates. A blank cell uses the
-        {client ? " location's default rate, then the" : ""} Standard Monthly
-        Amount above.
+        {isClient
+          ? "Monthly invoicing amount and machine cost per miner at each location. Pick a client to give them their own values. A blank cell uses the "
+          : "Monthly operating cost and machine cost per miner at each location, for self-mining accounts. A blank cell uses the "}
+        {client ? "location's default, then the " : ""}
+        {isClient
+          ? "Standard Monthly Amount above; a blank machine cost uses the client's invoiced amount minus the monthly bill."
+          : "Standard values above."}
       </Typography>
 
-      <Autocomplete
-        options={clients}
-        value={client}
-        onChange={(_e, value) => setClient(value)}
-        getOptionLabel={(c) => `${c.name || c.email} (${c.email})`}
-        isOptionEqualToValue={(a, b) => a.id === b.id}
-        renderInput={(params) => (
-          <TextField
-            {...params}
-            size="small"
-            label="Client"
-            placeholder="All clients (default rates)"
-            InputLabelProps={{ shrink: true }}
-          />
-        )}
-        sx={{ maxWidth: 420, mb: 2 }}
-      />
+      {isClient && (
+        <Autocomplete
+          options={clients}
+          value={client}
+          onChange={(_e, value) => setClient(value)}
+          getOptionLabel={(c) => `${c.name || c.email} (${c.email})`}
+          isOptionEqualToValue={(a, b) => a.id === b.id}
+          renderInput={(params) => (
+            <TextField
+              {...params}
+              size="small"
+              label="Client"
+              placeholder="All clients (default rates)"
+              InputLabelProps={{ shrink: true }}
+            />
+          )}
+          sx={{ maxWidth: 420, mb: 2 }}
+        />
+      )}
 
       {error && (
         <Alert severity="error" sx={{ mb: 2, ...ds.alertSx("error") }}>
@@ -211,37 +244,46 @@ export default function PaybackLocationRatesCard({
             <TableHead>
               <TableRow>
                 <TableCell>Location</TableCell>
-                {PAYBACK_RATE_MODELS.map((m) => (
-                  <TableCell key={m}>{MINER_LABELS[m]} ($ / month)</TableCell>
-                ))}
+                {PAYBACK_RATE_MODELS.flatMap((m) => [
+                  <TableCell key={`${m}:bill`}>
+                    {MINER_LABELS[m]} {billName} ($ / month)
+                  </TableCell>,
+                  <TableCell key={`${m}:cost`}>
+                    {MINER_LABELS[m]} Machine cost ($)
+                  </TableCell>,
+                ])}
               </TableRow>
             </TableHead>
             <TableBody>
               {spaces.map((s) => (
                 <TableRow key={s.id}>
                   <TableCell>{spaceLabel(s)}</TableCell>
-                  {PAYBACK_RATE_MODELS.map((m) => (
-                    <TableCell key={m}>
-                      <TextField
-                        size="small"
-                        type="number"
-                        value={cells[cellKey(s.id, m)] ?? ""}
-                        placeholder={inherited(s.id, m) || ""}
-                        onChange={(e) =>
-                          setCells({
-                            ...cells,
-                            [cellKey(s.id, m)]: e.target.value,
-                          })
-                        }
-                        inputProps={{
-                          step: "0.01",
-                          min: "0",
-                          "aria-label": `${spaceLabel(s)} ${MINER_LABELS[m]}`,
-                        }}
-                        sx={{ width: 140 }}
-                      />
-                    </TableCell>
-                  ))}
+                  {PAYBACK_RATE_MODELS.flatMap((m) =>
+                    FIELDS.map((f) => (
+                      <TableCell key={`${m}:${f}`}>
+                        <TextField
+                          size="small"
+                          type="number"
+                          value={cells[cellKey(s.id, m, f)] ?? ""}
+                          placeholder={inherited(s.id, m, f)}
+                          onChange={(e) =>
+                            setCells({
+                              ...cells,
+                              [cellKey(s.id, m, f)]: e.target.value,
+                            })
+                          }
+                          inputProps={{
+                            step: "0.01",
+                            min: "0",
+                            "aria-label": `${spaceLabel(s)} ${MINER_LABELS[m]} ${
+                              f === "machineCost" ? "machine cost" : billName
+                            }`,
+                          }}
+                          sx={{ width: 140 }}
+                        />
+                      </TableCell>
+                    )),
+                  )}
                 </TableRow>
               ))}
             </TableBody>
@@ -267,7 +309,9 @@ export default function PaybackLocationRatesCard({
             ? "Saving..."
             : client
               ? `Save ${client.name || client.email}'s rates`
-              : "Save default rates"}
+              : isClient
+                ? "Save default rates"
+                : "Save location rates"}
         </Button>
       </Box>
     </Paper>

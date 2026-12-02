@@ -1331,24 +1331,28 @@ model PaybackDailySnapshot {
   @@map("payback_daily_snapshot")
 }
 
-/// Monthly bill (USD per machine) the CLIENT payback page uses for one miner
-/// model at one location (Space). userId null = default for every client;
-/// set = that client's own rate, which wins over the default. With no row the
-/// page falls back to PaybackConfig's global MonthlyInvoicingAmount.
-/// One row per (spaceId, minerModel, userId incl. null) - an expression
-/// unique index in the migration, not expressible here.
+/// Payback values for one miner model at one location (Space), per profile:
+/// the monthly bill and/or the machine cost (capital). CLIENT: userId null =
+/// default for every client; set = that client's own value, which wins field
+/// by field. COMPANY (self-mining): userId always null. A blank field falls
+/// back to the profile's PaybackConfig (CLIENT machine cost: invoiced amount
+/// minus the bill). At least one of the two values is set (CHECK).
+/// One row per (profileType, spaceId, minerModel, userId incl. null) - an
+/// expression unique index in the migration, not expressible here.
 model PaybackLocationRate {
-  id            String   @id @default(cuid())
+  id            String             @id @default(cuid())
+  profileType   PaybackProfileType @default(CLIENT)
   spaceId       String
   /// "S21PRO" | "S21XP" (MinerModel in paybackCalculations.ts)
   minerModel    String
   userId        String?
-  monthlyAmount Decimal  @db.Decimal(12, 2)
+  monthlyAmount Decimal?           @db.Decimal(12, 2)
+  machineCost   Decimal?           @db.Decimal(12, 2)
   updatedById   String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  space         Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  user          User?    @relation("paybackLocationRates", fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  space         Space              @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  user          User?              @relation("paybackLocationRates", fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([spaceId])
   @@index([userId])

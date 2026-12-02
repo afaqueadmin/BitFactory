@@ -8,8 +8,7 @@ import {
 } from "@/lib/helpers/paybackHistoryRange";
 import { resolvePaybackAccountType } from "@/lib/helpers/paybackAccountType";
 import { resolveDataOwnerId } from "@/lib/guildScope";
-import { calculateBreakevenBtcPrice } from "@/lib/helpers/paybackCalculations";
-import { resolveRate } from "@/lib/helpers/paybackLocationRates";
+import { locationBreakevenAdjuster } from "@/lib/paybackLocationRateService";
 
 /**
  * GET /api/payback-history?range=30D|90D|1Y|ALL&miner=S21PRO|S21XP
@@ -18,8 +17,9 @@ import { resolveRate } from "@/lib/helpers/paybackLocationRates";
  * "Buy BTC vs Mine BTC" chart. Any authenticated user. Reads CLIENT
  * fields by default, or COMPANY fields for self-mining accounts
  * (User.segment === "SELF_MINING") — same rule as /api/payback-config.
- * With &spaceId= (CLIENT only) and a location rate set for it, breakevens
- * are recomputed from each day's stored hashprice with that monthly bill.
+ * With &spaceId= and a location monthly rate set for it (the account's own
+ * profile: CLIENT or COMPANY), breakevens are recomputed from each day's
+ * stored hashprice with that monthly bill.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -65,63 +65,12 @@ export async function GET(request: NextRequest) {
       orderBy: { date: "asc" },
     });
 
-    const spaceId = request.nextUrl.searchParams.get("spaceId");
-    const locationBill =
-      spaceId && accountType === "CLIENT"
-        ? resolveRate(
-            (
-              await prisma.paybackLocationRate.findMany({
-                where: {
-                  spaceId,
-                  minerModel: miner,
-                  OR: [{ userId: null }, { userId }],
-                },
-              })
-            ).map((r) => ({ ...r, monthlyAmount: Number(r.monthlyAmount) })),
-            spaceId,
-            miner,
-            userId,
-          )
-        : null;
-    const clientConfig =
-      locationBill !== null
-        ? await prisma.paybackConfig.findFirst({
-            where: { profileType: "CLIENT" },
-          })
-        : null;
-    // Breakeven at the location's bill with that day's reward; the stored
-    // value stays when the day has no usable hashprice.
-    const atLocationBill = (
-      stored: number,
-      hashprice: number,
-      os: "STOCK" | "CUSTOM",
-    ): number => {
-      if (locationBill === null || !clientConfig || !(hashprice > 0)) {
-        return stored;
-      }
-      const pro = miner === "S21PRO";
-      const th = Number(
-        os === "STOCK"
-          ? pro
-            ? clientConfig.s21proHashrateStockOs
-            : clientConfig.s21xpHashrateStockOs
-          : pro
-            ? clientConfig.s21proHashrateLuxos
-            : clientConfig.s21xpHashrateLuxos,
-      );
-      const commission = Number(
-        os === "STOCK"
-          ? clientConfig.poolCommissionStockOs
-          : clientConfig.poolCommissionLuxos,
-      );
-      return calculateBreakevenBtcPrice(
-        locationBill,
-        hashprice,
-        th,
-        commission,
-        stored,
-      );
-    };
+    const atLocationBill = await locationBreakevenAdjuster(
+      accountType === "SELF_MINING" ? "COMPANY" : "CLIENT",
+      request.nextUrl.searchParams.get("spaceId"),
+      miner,
+      userId,
+    );
 
     const data = snapshots.map((snapshot) => {
       const stockOsBreakeven =

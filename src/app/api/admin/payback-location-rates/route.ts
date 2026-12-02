@@ -5,32 +5,60 @@ import {
 } from "@/lib/auth/authorization";
 import { prisma } from "@/lib/prisma";
 import type { Role } from "@prisma/client";
-import { isMinerModel } from "@/lib/helpers/paybackLocationRates";
+import {
+  isMinerModel,
+  isRateProfile,
+  PaybackRateField,
+  PaybackRateProfile,
+} from "@/lib/helpers/paybackLocationRates";
 
 // Accounts that open the client payback page with their own data (a
 // Guildmember sees their Guildmaster's).
 const RATE_ROLES: Role[] = ["CLIENT", "GUILDMASTER", "SIMULATED"];
+const FIELDS: PaybackRateField[] = ["monthlyAmount", "machineCost"];
 
-const loadRates = async (userId: string | null) => {
+const PERMISSIONS = {
+  CLIENT: {
+    view: "customer_payback.view",
+    edit: "customer_payback.edit_settings",
+  },
+  COMPANY: {
+    view: "company_payback.view",
+    edit: "company_payback.edit_settings",
+  },
+} as const;
+
+const toNumber = (value: unknown): number | null =>
+  value === null ? null : Number(value);
+
+const loadRates = async (
+  profile: PaybackRateProfile,
+  userId: string | null,
+) => {
   const [spaces, rows] = await Promise.all([
     prisma.space.findMany({
       select: { id: true, name: true, location: true },
       orderBy: { name: "asc" },
     }),
     prisma.paybackLocationRate.findMany({
-      where: { OR: [{ userId: null }, ...(userId ? [{ userId }] : [])] },
+      where: {
+        profileType: profile,
+        OR: [{ userId: null }, ...(userId ? [{ userId }] : [])],
+      },
       select: {
         spaceId: true,
         minerModel: true,
         userId: true,
         monthlyAmount: true,
+        machineCost: true,
       },
     }),
   ]);
   const plain = rows.map((r) => ({
     spaceId: r.spaceId,
     minerModel: r.minerModel,
-    monthlyAmount: Number(r.monthlyAmount),
+    monthlyAmount: toNumber(r.monthlyAmount),
+    machineCost: toNumber(r.machineCost),
     isDefault: r.userId === null,
   }));
   return {
@@ -41,19 +69,34 @@ const loadRates = async (userId: string | null) => {
 };
 
 /**
- * GET /api/admin/payback-location-rates?userId=
+ * GET /api/admin/payback-location-rates?profile=CLIENT|COMPANY&userId=
  *
- * Every Space with its default CLIENT payback rates (monthly bill per miner
- * model), plus the given client's own rates when userId is set.
+ * Every Space with that profile's default payback values (monthly bill and
+ * machine cost per miner model), plus - CLIENT only - one client's own
+ * values when userId is set, and the client picker list.
  */
 export async function GET(request: NextRequest) {
   try {
+    const params = request.nextUrl.searchParams;
+    const profileParam = params.get("profile") ?? "CLIENT";
+    if (!isRateProfile(profileParam)) {
+      return NextResponse.json({ error: "Unknown profile" }, { status: 400 });
+    }
+    const profile = profileParam;
+
     const ctx = await getAuthorizationContext(request);
     if ("response" in ctx) return ctx.response;
-    const denied = requirePermission(ctx, "customer_payback.view");
+    const denied = requirePermission(ctx, PERMISSIONS[profile].view);
     if (denied) return denied;
 
-    const userId = request.nextUrl.searchParams.get("userId") || null;
+    if (profile === "COMPANY") {
+      return NextResponse.json({
+        success: true,
+        data: await loadRates("COMPANY", null),
+      });
+    }
+
+    const userId = params.get("userId") || null;
     // Client picker list. Served here so the settings page needs only the
     // payback permission, not customers.view.
     const clients = await prisma.user.findMany({
@@ -68,7 +111,7 @@ export async function GET(request: NextRequest) {
     });
     return NextResponse.json({
       success: true,
-      data: { ...(await loadRates(userId)), clients },
+      data: { ...(await loadRates("CLIENT", userId)), clients },
     });
   } catch (error) {
     console.error("[Payback Location Rates API] GET error:", error);
@@ -79,55 +122,70 @@ export async function GET(request: NextRequest) {
   }
 }
 
+type Cell = {
+  spaceId: string;
+  minerModel: string;
+} & Partial<Record<PaybackRateField, number | null>>;
+
 /**
  * PUT /api/admin/payback-location-rates
- * Body: { userId: string | null, rates: [{ spaceId, minerModel, monthlyAmount: number | null }] }
+ * Body: { profile: "CLIENT" | "COMPANY", userId: string | null,
+ *         rates: [{ spaceId, minerModel, monthlyAmount?, machineCost? }] }
  *
- * Sets (or with null, clears) each listed rate for the defaults (userId
- * null) or for one client. Rates not listed are left alone.
+ * Per cell and field: a number sets it, null clears it, a missing field is
+ * left alone. A row with both values cleared is deleted. COMPANY rates have
+ * no client (userId must be null). Cells not listed are left alone.
  */
 export async function PUT(request: NextRequest) {
   try {
+    const body = await request.json().catch(() => null);
+    const profile = body?.profile ?? "CLIENT";
+    if (!isRateProfile(profile)) {
+      return NextResponse.json({ error: "Unknown profile" }, { status: 400 });
+    }
+
     const ctx = await getAuthorizationContext(request);
     if ("response" in ctx) return ctx.response;
-    const denied = requirePermission(ctx, "customer_payback.edit_settings");
+    const denied = requirePermission(ctx, PERMISSIONS[profile].edit);
     if (denied) return denied;
 
-    const body = await request.json().catch(() => null);
     const userId: string | null =
       typeof body?.userId === "string" && body.userId ? body.userId : null;
+    if (profile === "COMPANY" && userId) {
+      return NextResponse.json(
+        { error: "Company rates are not set per account" },
+        { status: 400 },
+      );
+    }
     if (!Array.isArray(body?.rates) || body.rates.length === 0) {
       return NextResponse.json({ error: "rates is required" }, { status: 400 });
     }
 
-    const rates: Array<{
-      spaceId: string;
-      minerModel: string;
-      monthlyAmount: number | null;
-    }> = [];
+    const cells: Cell[] = [];
     for (const r of body.rates) {
-      const amount =
-        r?.monthlyAmount === null || r?.monthlyAmount === ""
-          ? null
-          : Number(r?.monthlyAmount);
-      if (
-        typeof r?.spaceId !== "string" ||
-        !isMinerModel(r?.minerModel) ||
-        (amount !== null && (!Number.isFinite(amount) || amount < 0))
-      ) {
+      if (typeof r?.spaceId !== "string" || !isMinerModel(r?.minerModel)) {
         return NextResponse.json(
-          { error: "Each rate needs a space, a model and an amount ≥ 0" },
+          { error: "Each rate needs a location and a miner model" },
           { status: 400 },
         );
       }
-      rates.push({
-        spaceId: r.spaceId,
-        minerModel: r.minerModel,
-        monthlyAmount: amount,
-      });
+      const cell: Cell = { spaceId: r.spaceId, minerModel: r.minerModel };
+      for (const field of FIELDS) {
+        if (r[field] === undefined) continue;
+        const value =
+          r[field] === null || r[field] === "" ? null : Number(r[field]);
+        if (value !== null && (!Number.isFinite(value) || value < 0)) {
+          return NextResponse.json(
+            { error: "Amounts must be numbers ≥ 0" },
+            { status: 400 },
+          );
+        }
+        cell[field] = value;
+      }
+      cells.push(cell);
     }
 
-    const spaceIds = [...new Set(rates.map((r) => r.spaceId))];
+    const spaceIds = [...new Set(cells.map((c) => c.spaceId))];
     const found = await prisma.space.count({ where: { id: { in: spaceIds } } });
     if (found !== spaceIds.length) {
       return NextResponse.json({ error: "Unknown location" }, { status: 400 });
@@ -145,31 +203,51 @@ export async function PUT(request: NextRequest) {
       }
     }
 
-    await prisma.$transaction(
-      rates.flatMap((r) => [
-        prisma.paybackLocationRate.deleteMany({
-          where: { spaceId: r.spaceId, minerModel: r.minerModel, userId },
-        }),
-        ...(r.monthlyAmount === null
-          ? []
-          : [
-              prisma.paybackLocationRate.create({
-                data: {
-                  spaceId: r.spaceId,
-                  minerModel: r.minerModel,
-                  userId,
-                  monthlyAmount: r.monthlyAmount,
-                  updatedById: ctx.userId,
-                },
-              }),
-            ]),
-      ]),
-    );
+    await prisma.$transaction(async (tx) => {
+      for (const cell of cells) {
+        const key = {
+          profileType: profile,
+          spaceId: cell.spaceId,
+          minerModel: cell.minerModel,
+          userId,
+        };
+        const existing = await tx.paybackLocationRate.findFirst({
+          where: key,
+          select: { id: true, monthlyAmount: true, machineCost: true },
+        });
+        const next = {
+          monthlyAmount:
+            cell.monthlyAmount !== undefined
+              ? cell.monthlyAmount
+              : toNumber(existing?.monthlyAmount ?? null),
+          machineCost:
+            cell.machineCost !== undefined
+              ? cell.machineCost
+              : toNumber(existing?.machineCost ?? null),
+        };
+        const empty = next.monthlyAmount === null && next.machineCost === null;
+        if (existing && empty) {
+          await tx.paybackLocationRate.delete({ where: { id: existing.id } });
+        } else if (existing) {
+          await tx.paybackLocationRate.update({
+            where: { id: existing.id },
+            data: { ...next, updatedById: ctx.userId },
+          });
+        } else if (!empty) {
+          await tx.paybackLocationRate.create({
+            data: { ...key, ...next, updatedById: ctx.userId },
+          });
+        }
+      }
+    });
 
     console.log(
-      `[Payback Location Rates API] ${rates.length} rate(s) for ${userId ?? "defaults"} saved by ${ctx.userId}`,
+      `[Payback Location Rates API] ${cells.length} ${profile} cell(s) for ${userId ?? "defaults"} saved by ${ctx.userId}`,
     );
-    return NextResponse.json({ success: true, data: await loadRates(userId) });
+    return NextResponse.json({
+      success: true,
+      data: await loadRates(profile, userId),
+    });
   } catch (error) {
     console.error("[Payback Location Rates API] PUT error:", error);
     return NextResponse.json(

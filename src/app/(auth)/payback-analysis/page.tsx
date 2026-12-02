@@ -229,6 +229,9 @@ export default function PaybackAnalysisPage() {
   const [selectedSpaceId, setSelectedSpaceId] = useState<string>("");
   const selectedLocation =
     config?.locationRates?.find((l) => l.spaceId === selectedSpaceId) ?? null;
+  // The picked location fixes the machine cost, so the capital input is moot.
+  const locationSetsMachineCost =
+    selectedLocation?.machineCost[selectedMiner] != null;
 
   // Which half of the analysis is on screen: the scenario grid, or the charts.
   const [viewMode, setViewMode] = useState<ViewMode>("TABLE");
@@ -469,10 +472,13 @@ export default function PaybackAnalysisPage() {
       }
       const isXp = miner === "S21XP";
       const hosting =
-        selectedLocation?.[miner] ??
+        selectedLocation?.bill[miner] ??
         (isXp
           ? config.s21xpMonthlyInvoicingAmount
           : config.s21proMonthlyInvoicingAmount);
+      // A machine cost set for the picked location replaces the standard
+      // capital (client: invoiced − bill; self-mining: machine cost).
+      const locationMachineCost = selectedLocation?.machineCost[miner] ?? null;
       // Self-mining accounts have no client invoice to offset — use the
       // machine cost for that model instead. The typed-in value drives the
       // analysis straight away; the stored one stands in while the field is
@@ -484,10 +490,13 @@ export default function PaybackAnalysisPage() {
         ? config.s21xpMachineCost
         : config.s21proMachineCost;
       const purchase = isSelfMining
-        ? Number.isFinite(enteredMachineCost) && enteredMachineCost >= 0
-          ? enteredMachineCost
-          : storedMachineCost
-        : parseFloat(editableInvoicedAmount || "0");
+        ? (locationMachineCost ??
+          (Number.isFinite(enteredMachineCost) && enteredMachineCost >= 0
+            ? enteredMachineCost
+            : storedMachineCost))
+        : locationMachineCost !== null
+          ? locationMachineCost + hosting
+          : parseFloat(editableInvoicedAmount || "0");
 
       return {
         hosting,
@@ -1290,7 +1299,7 @@ export default function PaybackAnalysisPage() {
             options={OS_OPTIONS}
           />
 
-          {!isSelfMining && (config?.locationRates?.length ?? 0) > 0 && (
+          {(config?.locationRates?.length ?? 0) > 0 && (
             <TextField
               select
               label="Location"
@@ -1316,6 +1325,10 @@ export default function PaybackAnalysisPage() {
               type="number"
               value={editableInvoicedAmount}
               onChange={(e) => setEditableInvoicedAmount(e.target.value)}
+              disabled={locationSetsMachineCost}
+              helperText={
+                locationSetsMachineCost ? "Set by location" : undefined
+              }
               size="small"
               InputProps={{
                 startAdornment: (
@@ -1333,6 +1346,10 @@ export default function PaybackAnalysisPage() {
               type="number"
               value={editableActiveMachineCost}
               onChange={(e) => setEditableActiveMachineCost(e.target.value)}
+              disabled={locationSetsMachineCost}
+              helperText={
+                locationSetsMachineCost ? "Set by location" : undefined
+              }
               size="small"
               InputProps={{
                 startAdornment: (
