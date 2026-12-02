@@ -308,7 +308,7 @@ export default function PaybackAnalysisCompanySettingsPage() {
                   type="number"
                   value={formData.s21proHostingCharges}
                   onChange={handleChange("s21proHostingCharges")}
-                  helperText="Cost per kilowatt-hour for hosting"
+                  helperText="Display only - shown on the payback page, not used in calculations"
                   inputProps={{ step: "0.00001", min: "0" }}
                   InputLabelProps={{ sx: { color: `${d.action} !important` } }}
                 />
@@ -332,7 +332,7 @@ export default function PaybackAnalysisCompanySettingsPage() {
                   type="number"
                   value={formData.s21proPowerConsumption}
                   onChange={handleChange("s21proPowerConsumption")}
-                  helperText="Power consumption per miner"
+                  helperText="Display only - shown on the payback page, not used in calculations"
                   inputProps={{ step: "0.0001", min: "0" }}
                   InputLabelProps={{ sx: { color: `${d.action} !important` } }}
                 />
@@ -385,7 +385,7 @@ export default function PaybackAnalysisCompanySettingsPage() {
                   type="number"
                   value={formData.s21xpHostingCharges}
                   onChange={handleChange("s21xpHostingCharges")}
-                  helperText="Cost per kilowatt-hour for hosting"
+                  helperText="Display only - shown on the payback page, not used in calculations"
                   inputProps={{ step: "0.00001", min: "0" }}
                   InputLabelProps={{ sx: { color: `${d.warning} !important` } }}
                 />
@@ -409,7 +409,7 @@ export default function PaybackAnalysisCompanySettingsPage() {
                   type="number"
                   value={formData.s21xpPowerConsumption}
                   onChange={handleChange("s21xpPowerConsumption")}
-                  helperText="Power consumption per miner"
+                  helperText="Display only - shown on the payback page, not used in calculations"
                   inputProps={{ step: "0.0001", min: "0" }}
                   InputLabelProps={{ sx: { color: `${d.warning} !important` } }}
                 />
@@ -455,7 +455,7 @@ export default function PaybackAnalysisCompanySettingsPage() {
               type="number"
               value={formData.breakevenBtcPrice}
               onChange={handleChange("breakevenBtcPrice")}
-              helperText="BTC price for breakeven scenario"
+              helperText="Fallback only - used when breakeven can't be calculated"
               inputProps={{ step: "0.01", min: "0" }}
             />
           </Grid>
