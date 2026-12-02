@@ -62,7 +62,7 @@
     },
     "binance-subaccount-unlock": {
       "path": "/api/cron_binance_subaccount_unlock",
-      "schedule": "* * * * *",
+      "schedule": "*/15 * * * *",
       "requestMethod": "GET"
     }
   },
