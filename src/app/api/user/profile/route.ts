@@ -187,6 +187,11 @@ export async function GET(request: NextRequest) {
           secondaryEmails,
           twoFactorEnabled,
           permissions,
+          // The simulated account used for the Ignite - Elevate Project gets
+          // its own banner text. Checked here so the email never ships in JS.
+          igniteElevate:
+            canonicalEmail(user.email) ===
+            canonicalEmail("afaque2003@hotmail.com"),
           // M-1: when set, the account must enable 2FA by this date (shown
           // as a reminder in the app); null once it's enabled.
           twoFactorRequiredBy:

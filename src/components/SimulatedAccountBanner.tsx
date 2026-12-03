@@ -13,8 +13,13 @@ export default function SimulatedAccountBanner() {
 
   return (
     <Alert severity="info" sx={{ mb: 2.5, alignItems: "center" }}>
-      <strong>Simulated Account:</strong> The figures come from a real
-      Bitfactory miner and are updated daily.
+      <strong>
+        {user.igniteElevate
+          ? "Live Account for Ignite - Elevate Project:"
+          : "Live Demo Account:"}
+      </strong>{" "}
+      All data is live and based on actual machines, except that it does not
+      transfer any Bitcoin reward to the user&apos;s wallet.
     </Alert>
   );
 }

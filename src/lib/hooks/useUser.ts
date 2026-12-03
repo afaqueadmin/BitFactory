@@ -38,6 +38,8 @@ interface UserData {
   permissions?: string[];
   /** ISO date by which this account must enable 2FA; null if not needed. */
   twoFactorRequiredBy?: string | null;
+  /** The Ignite - Elevate Project's simulated account (banner text). */
+  igniteElevate?: boolean;
 }
 
 interface LuxorSubaccount {
