@@ -15,11 +15,11 @@ export default function SimulatedAccountBanner() {
     <Alert severity="info" sx={{ mb: 2.5, alignItems: "center" }}>
       <strong>
         {user.igniteElevate
-          ? "Live Account for Ignite - Elevate Project:"
+          ? "Live account for Ignite - Elevate project:"
           : "Live Demo Account:"}
       </strong>{" "}
       All data is live and based on actual machines, except that it does not
-      transfer any Bitcoin reward to the user&apos;s wallet.
+      transfer any Bitcoin rewards to the user&apos;s external wallet.
     </Alert>
   );
 }
