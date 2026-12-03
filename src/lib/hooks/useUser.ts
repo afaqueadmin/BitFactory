@@ -40,6 +40,8 @@ interface UserData {
   twoFactorRequiredBy?: string | null;
   /** The Ignite - Elevate Project's simulated account (banner text). */
   igniteElevate?: boolean;
+  /** Admin sidebar shows items this account can't open, greyed out. */
+  showLockedNav?: boolean;
 }
 
 interface LuxorSubaccount {

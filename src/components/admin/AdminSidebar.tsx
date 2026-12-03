@@ -113,6 +113,8 @@ interface SidebarItem {
   items?: SidebarItem[];
   openInNewTab?: boolean;
   badgeKey?: BadgeKey;
+  // Shown greyed and unclickable (user.showLockedNav) instead of hidden.
+  locked?: boolean;
 }
 
 interface SidebarSection {
@@ -530,19 +532,20 @@ export default function AdminSidebar() {
   const getBadgeCount = (item: SidebarItem): number =>
     item.items
       ? item.items.reduce((sum, child) => sum + getBadgeCount(child), 0)
-      : item.badgeKey
+      : item.badgeKey && !item.locked
         ? badgeCounts[item.badgeKey]
         : 0;
 
   const visibleSections = React.useMemo(() => {
-    const isAllowed = (item: SidebarItem) => {
-      if (!user || !isStaffRole(user.role)) return false;
-      // A group shows when any child does (below); a page item when its page
-      // opens for this user (the same map the proxy enforces).
-      return !item.path || canOpenPage(user.permissions, item.path);
-    };
+    if (!user || !isStaffRole(user.role)) return [];
+    // A group shows when any child does (below); a page item when its page
+    // opens for this user (the same map the proxy enforces) - or, for roles
+    // that see the whole menu, greyed out. The proxy still blocks the page.
     const filterItems = (items: SidebarItem[]): SidebarItem[] =>
-      items.filter(isAllowed).flatMap((item) => {
+      items.flatMap((item) => {
+        if (item.path && !canOpenPage(user.permissions, item.path)) {
+          return user.showLockedNav ? [{ ...item, locked: true }] : [];
+        }
         if (!item.items) return [item];
         const children = filterItems(item.items);
         return children.length > 0 ? [{ ...item, items: children }] : [];
@@ -635,11 +638,14 @@ export default function AdminSidebar() {
         <ListItem disablePadding>
           <Tooltip title={isExpanded ? "" : item.title} placement="right" arrow>
             <ListItemButton
-              component={item.path ? Link : "div"}
-              href={item.path || "#"}
+              component={item.path && !item.locked ? Link : "div"}
+              href={item.locked ? undefined : item.path || "#"}
               target={item.openInNewTab ? "_blank" : undefined}
               rel={item.openInNewTab ? "noopener noreferrer" : undefined}
+              aria-disabled={item.locked || undefined}
+              tabIndex={item.locked ? -1 : undefined}
               onClick={(e: React.MouseEvent) => {
+                if (item.locked) return;
                 if (isGroup) {
                   handleExpandClick(item.title, isMobile);
                   return;
@@ -680,6 +686,11 @@ export default function AdminSidebar() {
                 px: isExpanded ? 1.5 : 2,
                 pl: isExpanded ? 1.5 + depth * 2 : 2,
                 whiteSpace: "nowrap",
+                ...(item.locked && {
+                  opacity: 0.45,
+                  cursor: "not-allowed",
+                  "&:hover": { bgcolor: "transparent" },
+                }),
               }}
             >
               <ListItemIcon
@@ -754,6 +765,12 @@ export default function AdminSidebar() {
                     >
                       {badgeCount > 99 ? "99+" : badgeCount}
                     </Box>
+                  )}
+                  {item.locked && (
+                    <LockIcon
+                      aria-hidden
+                      sx={{ fontSize: 14, flexShrink: 0 }}
+                    />
                   )}
                   {isGroup && (
                     <ExpandMore

@@ -179,6 +179,15 @@ export async function GET(request: NextRequest) {
             []),
         ];
 
+    // Holders of this custom role see the admin sidebar items they can't open
+    // greyed out instead of hidden. Display only: pages and APIs still block.
+    // shortcut: matched by role name; if the role is renamed, update it here.
+    const showLockedNav =
+      !customerId &&
+      (await prisma.staffRoleAssignment.count({
+        where: { userId, role: { name: "Admin - Demo" } },
+      })) > 0;
+
     return Response.json(
       {
         user: {
@@ -187,6 +196,7 @@ export async function GET(request: NextRequest) {
           secondaryEmails,
           twoFactorEnabled,
           permissions,
+          showLockedNav,
           // The simulated account used for the Ignite - Elevate Project gets
           // its own banner text. Checked here so the email never ships in JS.
           igniteElevate:
