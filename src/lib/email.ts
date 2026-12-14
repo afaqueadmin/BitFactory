@@ -1129,6 +1129,7 @@ export const sendCronFailureEmail = async (
     from:
       `BitFactory Admin <${process.env.SMTP_FROM}>` || "noreply@bitfactory.com",
     to: recipient === "admin" ? process.env.SMTP_USER : CRON_DEVELOPER_EMAIL,
+    cc: process.env.CC_DEV_EMAIL,
     subject: `⚠️ FAILED Cron run: ${cronName} - BitFactory`,
     html: `
       <h1>${cronName}</h1>

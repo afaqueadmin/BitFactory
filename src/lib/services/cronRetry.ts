@@ -22,6 +22,19 @@ const isRateLimited = (error: unknown): boolean =>
   (error instanceof LuxorError || error instanceof BraiinsError) &&
   error.statusCode === 429;
 
+// P1001 (unreachable), P1002 (timed out connecting), P1008 (operation timed
+// out), P1017 (server closed the connection) — all transient Neon blips, the
+// same family PrismaClientInitializationError covers but thrown as a
+// PrismaClientKnownRequestError instead (e.g. a connection dropping after
+// the client had already initialized). Anything else (bad credentials, a
+// genuinely malformed query, etc.) is left non-retryable.
+const RETRYABLE_PRISMA_CODES = new Set(["P1001", "P1002", "P1008", "P1017"]);
+
+const isRetryableDbError = (error: unknown): boolean =>
+  error instanceof Prisma.PrismaClientInitializationError ||
+  (error instanceof Prisma.PrismaClientKnownRequestError &&
+    RETRYABLE_PRISMA_CODES.has(error.code));
+
 /**
  * Runs `fn`, retrying with exponential backoff only on a 429 from Luxor or
  * Braiins. Any other error (401, 500, network failure, etc.) is rethrown
@@ -56,12 +69,15 @@ export async function withRetry<T>(
 const DB_RETRY_DELAYS_MS = [5000, 10000, 20000, 30000, 45000];
 
 /**
- * Pings the database, retrying only on a connection failure
- * (PrismaClientInitializationError). An idle Neon compute can take longer to
- * wake than Prisma's connect timeout, so a cron's first query fails with
- * "Can't reach database server" — cron_pool_worker_transactions died that way
- * on every 04:00 UTC run from 2026-10-20, before writing anything or sending
- * its summary email. Call this before a cron's first real query.
+ * Pings the database, retrying only on a retryable connection failure (see
+ * isRetryableDbError). An idle Neon compute can take longer to wake than
+ * Prisma's connect timeout, so a cron's first query fails with "Can't reach
+ * database server" — cron_pool_worker_transactions died that way on every
+ * 04:00 UTC run from 2026-10-20, before writing anything or sending its
+ * summary email. That failure threw as PrismaClientInitializationError; on
+ * 2026-12-13 the same underlying blip threw as a PrismaClientKnownRequestError
+ * (P1001) instead, which this check also has to cover. Call this before a
+ * cron's first real query.
  */
 export async function waitForDatabase(label: string): Promise<void> {
   let attempt = 0;
@@ -70,10 +86,7 @@ export async function waitForDatabase(label: string): Promise<void> {
       await prisma.$queryRaw`SELECT 1`;
       return;
     } catch (error) {
-      if (
-        !(error instanceof Prisma.PrismaClientInitializationError) ||
-        attempt >= DB_RETRY_DELAYS_MS.length
-      ) {
+      if (!isRetryableDbError(error) || attempt >= DB_RETRY_DELAYS_MS.length) {
         throw error;
       }
       const delayMs = DB_RETRY_DELAYS_MS[attempt];
