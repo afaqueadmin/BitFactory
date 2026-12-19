@@ -67,5 +67,13 @@
     }
   },
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["iad1"]
+  "regions": ["iad1"],
+  "functions": {
+    "src/app/api/checkSubAccountDeposit/route.ts": {
+      "regions": ["bom1"]
+    },
+    "src/app/api/cron_binance_deposit_reconcile/route.ts": {
+      "regions": ["bom1"]
+    }
+  }
 }
