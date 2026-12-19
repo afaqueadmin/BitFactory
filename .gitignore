@@ -31,3 +31,4 @@ dist-ssr
 /src/generated/prisma
 .vercel
 *.tsbuildinfo
+.env*

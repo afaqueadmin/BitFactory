@@ -23,8 +23,6 @@ export async function getUserBinanceSubaccount(
     orderBy: { updatedAt: "desc" },
   });
 
-  console.log("binanceSubaccount", binanceSubaccount);
-
   if (!binanceSubaccount) {
     console.log("general getUserBinanceSubaccount");
     binanceSubaccount = await prisma.binanceSubaccount.findFirst({
