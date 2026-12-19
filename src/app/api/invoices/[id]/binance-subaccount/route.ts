@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 // import { binanceRequest } from "@/lib/binance";
 import { acquireLock, releaseLock } from "@/lib/binanceSubaccountLock";
 import { getInvoiceForPayer } from "@/lib/accounting/invoicePayerAccess";
+import { enableReconcileSchedule } from "@/lib/binanceReconcileSchedule";
 import {
   getUserBinanceSubaccount,
   subaccountAddress,
@@ -116,7 +117,7 @@ export async function POST(
     );
   }
 
-  // One payer at a time per subaccount (max 5 minutes).
+  // One payer at a time per subaccount (max 15 minutes).
   const lock = await acquireLock(sub!.id, userId);
   if (!lock.ok) {
     return NextResponse.json(
@@ -137,6 +138,9 @@ export async function POST(
       data: { binanceCheckoutStartedAt: new Date() },
     });
   }
+
+  // After the start time is saved, so the cron can see this checkout.
+  await enableReconcileSchedule();
 
   return NextResponse.json({
     amount: invoice.totalAmount.toFixed(2),

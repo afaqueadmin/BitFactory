@@ -60,9 +60,9 @@
       "schedule": "15 8 * * *",
       "requestMethod": "GET"
     },
-    "binance-subaccount-unlock": {
-      "path": "/api/cron_binance_subaccount_unlock",
-      "schedule": "*/15 * * * *",
+    "binance-deposit-reconcile": {
+      "path": "/api/cron_binance_deposit_reconcile",
+      "schedule": "*/5 * * * *",
       "requestMethod": "GET"
     }
   },

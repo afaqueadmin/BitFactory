@@ -44,6 +44,7 @@
     "@types/lru-cache": "^7.10.9",
     "@types/nodemailer": "^7.0.3",
     "@upstash/redis": "^1.35.5",
+    "@vercel/schedules": "^0.1.0",
     "axios": "^1.20.0",
     "bitcoin-address-validation": "^3.0.0",
     "canvas-confetti": "^1.9.3",

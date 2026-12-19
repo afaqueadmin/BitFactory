@@ -3527,8 +3527,8 @@ model BinanceSubaccount {
   updatedAt              DateTime @updatedAt
   createdBy              String
   updatedBy              String?
-  /// Exclusive 5-minute checkout lock: set when a payer opens "Pay with
-  /// Binance", cleared on payment, close, timeout or by the unlock cron.
+  /// Exclusive 15-minute checkout lock: set when a payer opens "Pay with
+  /// Binance", cleared on payment, close or timeout; ignored once expired.
   lockedAt               DateTime?
   lockedBy               String?
   user                   User     @relation("binanceSubaccounts", fields: [userId], references: [id])

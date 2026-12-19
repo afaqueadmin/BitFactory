@@ -6,8 +6,12 @@ const getUserBinanceSubaccount = vi.hoisted(() => vi.fn());
 const acquireLock = vi.hoisted(() => vi.fn());
 const releaseLock = vi.hoisted(() => vi.fn());
 const invoiceUpdate = vi.hoisted(() => vi.fn());
+const enableReconcileSchedule = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/accounting/invoicePayerAccess", () => ({ getInvoiceForPayer }));
+vi.mock("@/lib/binanceReconcileSchedule", () => ({
+  enableReconcileSchedule,
+}));
 vi.mock("@/lib/binanceSubaccountLock", () => ({ acquireLock, releaseLock }));
 vi.mock("@/lib/prisma", () => ({
   prisma: { invoice: { update: invoiceUpdate } },
@@ -57,6 +61,7 @@ describe("POST binance-subaccount (lock)", () => {
 
     expect(acquireLock).toHaveBeenCalledWith("sub1", "payerA");
     expect(res.status).toBe(200);
+    expect(enableReconcileSchedule).toHaveBeenCalledTimes(1);
     expect(body.expiresAt).toBe(expiresAt.toISOString());
     expect(body.networks).toHaveLength(1);
   });

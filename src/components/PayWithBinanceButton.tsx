@@ -22,7 +22,7 @@ import { useDaylight } from "@/lib/daylight";
 import { useQueryClient } from "@tanstack/react-query";
 
 const POLL_INTERVAL_MS = 10_000;
-const POLL_TIMEOUT_MS = 5 * 60 * 1000;
+const POLL_TIMEOUT_MS = 15 * 60 * 1000;
 
 function formatCountdown(ms: number) {
   const total = Math.max(0, Math.ceil(ms / 1000));
@@ -77,11 +77,11 @@ export default function PayWithBinanceButton({
     try {
       await fetch(releaseUrl, { method: "DELETE", keepalive: true });
     } catch {
-      // The unlock cron / 5 minute expiry frees it anyway.
+      // The 15 minute expiry frees it anyway.
     }
   }, [releaseUrl]);
 
-  // 5 minute countdown; at zero the modal closes and the lock is released.
+  // 15 minute countdown; at zero the modal closes and the lock is released.
   const expiresAt = checkout?.expiresAt;
   useEffect(() => {
     if (!expiresAt) return;

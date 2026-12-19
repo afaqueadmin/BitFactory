@@ -8,7 +8,6 @@ vi.mock("@/lib/prisma", () => ({
 import {
   LOCK_TTL_MS,
   acquireLock,
-  clearExpiredLocks,
   clearLock,
   releaseLock,
 } from "@/lib/binanceSubaccountLock";
@@ -40,7 +39,7 @@ describe("acquireLock", () => {
     expect(res).toEqual({
       ok: true,
       lockedAt: NOW,
-      expiresAt: new Date(NOW.getTime() + 5 * 60 * 1000),
+      expiresAt: new Date(NOW.getTime() + 15 * 60 * 1000),
     });
   });
 
@@ -65,17 +64,6 @@ describe("clearLock", () => {
     await clearLock("sub1");
     expect(updateMany).toHaveBeenCalledWith({
       where: { id: "sub1" },
-      data: { lockedAt: null, lockedBy: null },
-    });
-  });
-});
-
-describe("clearExpiredLocks", () => {
-  it("clears locks older than 5 minutes and returns the count", async () => {
-    updateMany.mockResolvedValue({ count: 3 });
-    expect(await clearExpiredLocks()).toBe(3);
-    expect(updateMany).toHaveBeenCalledWith({
-      where: { lockedAt: { lt: new Date(NOW.getTime() - 300_000) } },
       data: { lockedAt: null, lockedBy: null },
     });
   });

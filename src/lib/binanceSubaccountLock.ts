@@ -1,12 +1,12 @@
 import { prisma } from "@/lib/prisma";
 
-/** A payer can hold a subaccount's checkout lock for at most 5 minutes. */
-export const LOCK_TTL_MS = 5 * 60 * 1000;
+/** A payer can hold a subaccount's checkout lock for at most 15 minutes. */
+export const LOCK_TTL_MS = 15 * 60 * 1000;
 
 /**
  * Atomically takes the lock. Succeeds when the subaccount is free, the
  * existing lock has expired, or the caller already holds it (which restarts
- * the 5 minutes).
+ * the 15 minutes).
  */
 export async function acquireLock(subaccountId: string, userId: string) {
   const now = new Date();
@@ -44,13 +44,4 @@ export async function clearLock(subaccountId: string) {
     where: { id: subaccountId },
     data: { lockedAt: null, lockedBy: null },
   });
-}
-
-/** Clears every lock older than the TTL. Returns how many were cleared. */
-export async function clearExpiredLocks() {
-  const { count } = await prisma.binanceSubaccount.updateMany({
-    where: { lockedAt: { lt: new Date(Date.now() - LOCK_TTL_MS) } },
-    data: { lockedAt: null, lockedBy: null },
-  });
-  return count;
 }

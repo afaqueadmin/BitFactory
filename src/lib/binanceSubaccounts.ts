@@ -18,18 +18,20 @@ export async function getUserBinanceSubaccount(
   userId: string,
   coin = "USDT",
 ): Promise<BinanceSubaccount | null> {
-  let binanceSubaccount = prisma.binanceSubaccount.findFirst({
+  let binanceSubaccount = await prisma.binanceSubaccount.findFirst({
     where: { userId, coin },
     orderBy: { updatedAt: "desc" },
   });
 
+  console.log("binanceSubaccount", binanceSubaccount);
+
   if (!binanceSubaccount) {
     console.log("general getUserBinanceSubaccount");
-    binanceSubaccount = prisma.binanceSubaccount.findFirst({
+    binanceSubaccount = await prisma.binanceSubaccount.findFirst({
       where: {
         binanceSubaccountEmail: process.env.BINANCE_GENERAL_ACCOUNT_EMAIL,
         coin,
-      }, //general account linked to hamzanajeebmusic@gmail.com
+      },
       orderBy: { updatedAt: "desc" },
     });
   }
