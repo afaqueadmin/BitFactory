@@ -59,6 +59,11 @@ import {
   LIFETIME_BTC_NOTE,
   buildPaybackBaseCase,
 } from "@/lib/helpers/paybackBaseCase";
+import { usePaybackPurchasePrice } from "@/hooks/usePaybackPurchasePrice";
+import { resolvePurchasePrice } from "@/lib/helpers/paybackPurchasePrice";
+import { usdToBtc } from "@/lib/helpers/paybackBtcCalculations";
+import { buildBtcScenarioRows, formatBtc } from "@/lib/helpers/paybackBtcRows";
+import PaybackBtcYearlyCard from "@/components/payback/PaybackBtcYearlyCard";
 import Segmented, { SegmentedOption } from "@/components/daylight/Segmented";
 import ToggleChip from "@/components/daylight/ToggleChip";
 import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
@@ -66,6 +71,12 @@ import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
 type PaybackStrategy = PaybackStrategyKey;
 type ViewMode = "TABLE" | "GRAPHS";
 type OsSelection = "STOCK" | "CUSTOM";
+type Currency = "USD" | "BTC";
+
+const CURRENCY_OPTIONS: SegmentedOption<Currency>[] = [
+  { id: "USD", label: "USD" },
+  { id: "BTC", label: "BTC" },
+];
 
 const OS_LABELS: Record<OsSelection, string> = {
   STOCK: "Stock OS",
@@ -218,6 +229,16 @@ export default function PaybackAnalysisCompanyPage() {
 
   // Which half of the analysis is on screen: the scenario grid, or the charts.
   const [viewMode, setViewMode] = useState<ViewMode>("TABLE");
+
+  // Unit the scenario table is shown in. BTC is additive: the USD figures
+  // and their calculation are untouched.
+  const [currency, setCurrency] = useState<Currency>("USD");
+  const isBtc = currency === "BTC";
+  // What BTC was worth when the company bought its machines (procurement
+  // history; falls back to today).
+  const { summary: purchaseSummary } = usePaybackPurchasePrice(
+    "/api/payback-purchase-price-company",
+  );
 
   // Fetch config from API
   const fetchConfig = useCallback(async () => {
@@ -647,25 +668,54 @@ export default function PaybackAnalysisCompanyPage() {
   // Index 0 is CURRENT (live BTC price), then one column per scenario price:
   // the fixed steps, the calculated breakeven, and (optionally) the breakeven
   // incl. depreciation. Derived in render so it always matches `columns`.
-  const calculatedValues = useMemo(() => {
-    const prices = [
+  const columnPrices = useMemo(
+    () => [
       resolvedBtcPriceValue,
       ...FIXED_SCENARIO_PRICES,
       selectedBreakevenPrice,
       ...(showDepreciationRows ? [depreciationBreakevenPrice] : []),
-    ];
+    ],
+    [
+      resolvedBtcPriceValue,
+      selectedBreakevenPrice,
+      showDepreciationRows,
+      depreciationBreakevenPrice,
+    ],
+  );
 
-    return prices
-      .map((price) => calculateAtPrice(selectedMiner, price))
-      .filter((values): values is Strategy2Values => values !== null);
-  }, [
-    calculateAtPrice,
-    selectedMiner,
-    resolvedBtcPriceValue,
-    selectedBreakevenPrice,
-    showDepreciationRows,
-    depreciationBreakevenPrice,
-  ]);
+  const calculatedValues = useMemo(
+    () =>
+      columnPrices
+        .map((price) => calculateAtPrice(selectedMiner, price))
+        .filter((values): values is Strategy2Values => values !== null),
+    [calculateAtPrice, selectedMiner, columnPrices],
+  );
+
+  // BTC view: the machine is priced at what BTC was worth when it was bought.
+  const purchase = resolvePurchasePrice(purchaseSummary, resolvedBtcPriceValue);
+  const machineCostBtc = usdToBtc(machineCost, purchase.price);
+  const btcRows =
+    isBtc && config && calculatedValues.length === columnPrices.length
+      ? buildBtcScenarioRows({
+          strategy: selectedStrategy,
+          os: selectedOS,
+          prices: columnPrices,
+          usdValues: calculatedValues,
+          monthlyBillUsd: monthlyElectricityHosting,
+          machineCostUsd: machineCost,
+          purchaseBtcPrice: purchase.price,
+          dashColumns: [BREAKEVEN_COLUMN],
+          includeDepreciation: showDepreciationRows,
+        })
+      : [];
+  const btcPriceOptions = [
+    { label: "Current", price: resolvedBtcPriceValue },
+    ...FIXED_SCENARIO_PRICES.map((price, i) => ({
+      label: `Scenario ${i + 1}`,
+      price,
+    })),
+    { label: "Breakeven", price: selectedBreakevenPrice },
+  ];
 
   // Fetch config on mount
   useEffect(() => {
@@ -1020,7 +1070,12 @@ export default function PaybackAnalysisCompanyPage() {
       label: cleanLabel(row.label),
     }));
 
-  const tableRows = [btcPriceRow, rewardRow, ...staticRows, ...dynamicRows];
+  const tableRows = [
+    btcPriceRow,
+    rewardRow,
+    ...staticRows,
+    ...(isBtc ? btcRows : dynamicRows),
+  ];
 
   const alertSx = (tone: "success" | "error") => ({
     mb: 2,
@@ -1240,6 +1295,13 @@ export default function PaybackAnalysisCompanyPage() {
               options={OS_OPTIONS}
             />
 
+            <Segmented
+              value={currency}
+              onChange={setCurrency}
+              ariaLabel="Currency selector"
+              options={CURRENCY_OPTIONS}
+            />
+
             {(config?.locationRates?.length ?? 0) > 0 && (
               <TextField
                 select
@@ -1383,6 +1445,18 @@ export default function PaybackAnalysisCompanyPage() {
               label={`${MINER_LABELS[selectedMiner]} Machine Cost`}
               value={formatValue(machineCost, "currency")}
             />
+            {isBtc && (
+              <>
+                <Fact
+                  label="Machine Cost (BTC)"
+                  value={`${formatBtc(machineCostBtc)} BTC`}
+                />
+                <Fact
+                  label="Bought at BTC Price"
+                  value={`${formatWholeUsd(purchase.price)} · ${purchase.detail}`}
+                />
+              </>
+            )}
             <Fact label="Current Miner" value={MINER_LABELS[selectedMiner]} />
             {selectedLocation && (
               <Fact label="Location" value={selectedLocation.label} />
@@ -1407,6 +1481,23 @@ export default function PaybackAnalysisCompanyPage() {
             )}
           </Box>
         </Box>
+
+        {viewMode === "GRAPHS" && isBtc && (
+          <Alert
+            severity="info"
+            sx={{
+              mb: 2,
+              borderRadius: "8px",
+              bgcolor: d.skySoft,
+              color: d.text,
+              fontFamily: fonts.body,
+              "& .MuiAlert-icon": { color: d.action },
+            }}
+          >
+            The charts are shown in USD. The BTC view is available in the
+            Scenario Table.
+          </Alert>
+        )}
 
         {viewMode === "GRAPHS" && (
           <PaybackGraphicalView
@@ -1678,6 +1769,24 @@ export default function PaybackAnalysisCompanyPage() {
                 </Box>
               )}
             </Box>
+
+            {isBtc && calculatedValues.length > 0 && (
+              <PaybackBtcYearlyCard
+                strategy={selectedStrategy}
+                dailyBtc={
+                  selectedOS === "STOCK"
+                    ? calculatedValues[0].dailyBtcStock
+                    : calculatedValues[0].dailyBtcLux
+                }
+                monthlyBillUsd={monthlyElectricityHosting}
+                machineCostBtc={machineCostBtc}
+                loanBalanceUsd={
+                  monthlyElectricityHosting * MACHINE_LIFE_YEARS * 12 +
+                  loanInterest
+                }
+                priceOptions={btcPriceOptions}
+              />
+            )}
           </>
         )}
       </Box>
