@@ -1283,6 +1283,7 @@ model Miner {
   tickets                SupportTicket[]
   firmwareChangeRequests FirmwareChangeRequest[]
   simulationSettings     SimulationSettings[]
+  liveStatus             MinerLiveStatus?
 
   @@unique([name, userId])
   @@index([hardwareId])
@@ -1307,15 +1308,15 @@ model MinerRateHistory {
 }
 
 model Space {
-  id            String   @id @default(cuid())
+  id            String                @id @default(cuid())
   name          String
   location      String
   address       String?
   capacity      Int
   powerCapacity Float
-  status        String   @default("AVAILABLE")
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  status        String                @default("AVAILABLE")
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
   miners        Miner[]
   paybackRates  PaybackLocationRate[]
 
@@ -1808,6 +1809,30 @@ model MinerHashrateAlertLog {
   @@index([minerId])
   @@index([acknowledgedAt])
   @@map("miner_hashrate_alert_logs")
+}
+
+/**
+ * Last-known live up/down state per miner, for cron_miner_down_alert
+ * (hourly). Lets the cron detect a transition instead of re-alerting every
+ * run: compares this row's lastStatus to the live Luxor/Braiins status just
+ * fetched, and only emails/WhatsApps admin on a change. No debounce field
+ * (e.g. consecutiveDownChecks) by design - alert on the first offline check.
+ */
+model MinerLiveStatus {
+  id                 String    @id @default(cuid())
+  minerId            String    @unique
+  pool               String // "Luxor" | "Braiins", the pool this status came from
+  lastStatus         String // "UP" | "DOWN"
+  downSince          DateTime?
+  lastNotifiedAt     DateTime?
+  resolvedNotifiedAt DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  miner Miner @relation(fields: [minerId], references: [id], onDelete: Cascade)
+
+  @@index([lastStatus])
+  @@map("miner_live_status")
 }
 
 // A restart an admin performed on the miner from the Luxor backend (outside
@@ -3517,24 +3542,24 @@ enum TicketStatus {
 /// A customer's Binance (virtual) sub-account and its deposit addresses for
 /// one coin, on TRON (TRC20) and Ethereum (ERC20).
 model BinanceSubaccount {
-  id                     String   @id @default(cuid())
+  id                     String    @id @default(cuid())
   userId                 String
   binanceSubaccountEmail String
-  coin                   String   @default("USDT")
+  coin                   String    @default("USDT")
   TRXAddress             String?
   ETHAddress             String?
-  createdAt              DateTime @default(now())
-  updatedAt              DateTime @updatedAt
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
   createdBy              String
   updatedBy              String?
   /// Exclusive 15-minute checkout lock: set when a payer opens "Pay with
   /// Binance", cleared on payment, close or timeout; ignored once expired.
   lockedAt               DateTime?
   lockedBy               String?
-  user                   User     @relation("binanceSubaccounts", fields: [userId], references: [id])
-  createdByUser          User     @relation("binanceSubaccountsCreated", fields: [createdBy], references: [id])
-  updatedByUser          User?    @relation("binanceSubaccountsUpdated", fields: [updatedBy], references: [id])
-  lockedByUser           User?    @relation("binanceSubaccountsLocked", fields: [lockedBy], references: [id], onDelete: SetNull)
+  user                   User      @relation("binanceSubaccounts", fields: [userId], references: [id])
+  createdByUser          User      @relation("binanceSubaccountsCreated", fields: [createdBy], references: [id])
+  updatedByUser          User?     @relation("binanceSubaccountsUpdated", fields: [updatedBy], references: [id])
+  lockedByUser           User?     @relation("binanceSubaccountsLocked", fields: [lockedBy], references: [id], onDelete: SetNull)
 
   @@unique([binanceSubaccountEmail, coin])
   @@index([lockedAt])

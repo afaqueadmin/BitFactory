@@ -64,6 +64,11 @@
       "path": "/api/cron_binance_deposit_reconcile",
       "schedule": "*/5 * * * *",
       "requestMethod": "GET"
+    },
+    "miner-down-alert": {
+      "path": "/api/cron_miner_down_alert",
+      "schedule": "0 * * * *",
+      "requestMethod": "GET"
     }
   },
   "$schema": "https://openapi.vercel.sh/vercel.json",

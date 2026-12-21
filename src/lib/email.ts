@@ -2686,3 +2686,74 @@ export interface WalletMismatchAlertRow {
   newMismatch: boolean;
   error?: string;
 }
+
+/**
+ * Miner down/recovered alert (cron_miner_down_alert, hourly). Recipients
+ * come ONLY from MINER_DOWN_ALERT_EMAILS - never the DB, same rule as the
+ * wallet mismatch alert. Sends nothing when there's no change this run.
+ */
+export const sendMinerDownAlertEmail = async (result: {
+  newlyDown: {
+    minerName: string;
+    customerName: string | null;
+    pool: string;
+    downSince: Date;
+  }[];
+  recovered: {
+    minerName: string;
+    customerName: string | null;
+    pool: string;
+    resolvedAt: Date;
+  }[];
+}) => {
+  const { newlyDown, recovered } = result;
+  if (newlyDown.length === 0 && recovered.length === 0) {
+    return { success: true, skipped: true };
+  }
+
+  const to = (process.env.MINER_DOWN_ALERT_EMAILS || "")
+    .split(",")
+    .map((e) => e.trim())
+    .filter(Boolean);
+  if (to.length === 0) {
+    console.error(
+      "[Miner Down Alert] MINER_DOWN_ALERT_EMAILS is not set - alert not emailed",
+    );
+    return { success: false, error: "No recipients" };
+  }
+
+  const downRow = (m: (typeof newlyDown)[number]) =>
+    `<li><strong>${escapeHtml(m.minerName)}</strong>${m.customerName ? ` (${escapeHtml(m.customerName)})` : ""} - ${escapeHtml(m.pool)}, down since ${escapeHtml(m.downSince.toISOString())}</li>`;
+  const recoveredRow = (m: (typeof recovered)[number]) =>
+    `<li><strong>${escapeHtml(m.minerName)}</strong>${m.customerName ? ` (${escapeHtml(m.customerName)})` : ""} - ${escapeHtml(m.pool)}, recovered at ${escapeHtml(m.resolvedAt.toISOString())}</li>`;
+
+  try {
+    await transporter.sendMail({
+      from:
+        `BitFactory Admin <${process.env.SMTP_FROM}>` ||
+        "noreply@bitfactory.com",
+      to: to.join(", "),
+      subject: `${newlyDown.length > 0 ? `⚠️ ${newlyDown.length} miner(s) down` : "Miner recovery"} - BitFactory`,
+      html: `
+        <h1>Miner down/recovery alert</h1>
+        ${
+          newlyDown.length > 0
+            ? `<h3 style="color:#c62828;">Newly down</h3><ul>${newlyDown.map(downRow).join("")}</ul>`
+            : ""
+        }
+        ${
+          recovered.length > 0
+            ? `<h3 style="color:#2e7d32;">Recovered</h3><ul>${recovered.map(recoveredRow).join("")}</ul>`
+            : ""
+        }
+        <br>
+        <p>Best regards,</p>
+        <p>The BitFactory Team</p>
+      `,
+    });
+    return { success: true };
+  } catch (error) {
+    console.error("Error sending miner down alert email:", error);
+    return { success: false, error };
+  }
+};
