@@ -72,6 +72,34 @@ function braiinsStateToUpDown(state: string): "UP" | "DOWN" {
   return state === "off" || state === "dis" ? "DOWN" : "UP";
 }
 
+/** Extra attempts after withRetry, which only retries a 429. 3 total
+ * attempts; covers a non-429 failure (timeout, 500, network blip) that
+ * withRetry rethrows immediately, and a 429 that exhausts its own 5
+ * internal retries falls through here too as a last resort. Local to this
+ * service - cronRetry.ts's withRetry stays 429-only for every other cron
+ * that relies on it failing fast on anything else. */
+const OUTER_FETCH_RETRY_DELAYS_MS = [1000, 3000];
+
+async function withOuterRetry<T>(
+  fn: () => Promise<T>,
+  label: string,
+): Promise<T> {
+  let attempt = 0;
+  while (true) {
+    try {
+      return await fn();
+    } catch (error) {
+      if (attempt >= OUTER_FETCH_RETRY_DELAYS_MS.length) throw error;
+      const delayMs = OUTER_FETCH_RETRY_DELAYS_MS[attempt];
+      console.warn(
+        `[Miner Down Alert] ${label}: retrying in ${delayMs}ms (attempt ${attempt + 2}/${OUTER_FETCH_RETRY_DELAYS_MS.length + 1})`,
+      );
+      await sleep(delayMs);
+      attempt++;
+    }
+  }
+}
+
 export async function checkMinerDownStatus(
   now: Date = new Date(),
 ): Promise<MinerDownCheckResult> {
@@ -108,14 +136,19 @@ export async function checkMinerDownStatus(
       let hasMore = true;
       const workers: LuxorWorker[] = [];
       while (hasMore) {
-        const page = await withRetry(
+        const label = `${sub.subaccountName} down-alert workers p${pageNumber}`;
+        const page = await withOuterRetry(
           () =>
-            client.getWorkers("BTC", {
-              subaccount_names: auth.authKey,
-              page_number: pageNumber,
-              page_size: 100,
-            }),
-          `${sub.subaccountName} down-alert workers p${pageNumber}`,
+            withRetry(
+              () =>
+                client.getWorkers("BTC", {
+                  subaccount_names: auth.authKey,
+                  page_number: pageNumber,
+                  page_size: 100,
+                }),
+              label,
+            ),
+          label,
         );
         workers.push(...(page.workers || []));
         hasMore = page.pagination?.next_page_url != null;
@@ -146,9 +179,10 @@ export async function checkMinerDownStatus(
     if (!auth.userId) continue;
     try {
       const client = createBraiinsClient(auth.authKey, auth.userId);
-      const workers = await withRetry(
-        () => client.getWorkers(),
-        `${sub.subaccountName} down-alert braiins workers`,
+      const braiinsLabel = `${sub.subaccountName} down-alert braiins workers`;
+      const workers = await withOuterRetry(
+        () => withRetry(() => client.getWorkers(), braiinsLabel),
+        braiinsLabel,
       );
       const existing = braiinsWorkersByOwner.get(auth.userId) ?? [];
       braiinsWorkersByOwner.set(auth.userId, existing.concat(workers));

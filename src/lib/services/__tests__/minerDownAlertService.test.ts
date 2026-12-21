@@ -259,6 +259,30 @@ describe("checkMinerDownStatus", () => {
     expect(minerLiveStatusUpsertMock).not.toHaveBeenCalled();
   });
 
+  it("retries a non-429 Luxor fetch failure instead of skipping the miner immediately", async () => {
+    poolSubaccountFindManyMock.mockResolvedValue([LUXOR_SUBACCOUNT]);
+    minerFindManyMock.mockResolvedValue([LUXOR_MINER]);
+    luxorGetWorkersMock
+      .mockRejectedValueOnce(new Error("ETIMEDOUT"))
+      .mockResolvedValueOnce({
+        workers: [luxorWorker("WorkerA", "INACTIVE")],
+        pagination: { next_page_url: null },
+      });
+
+    const result = await checkMinerDownStatus(NOW);
+
+    expect(luxorGetWorkersMock).toHaveBeenCalledTimes(2);
+    expect(result.newlyDown).toEqual([
+      {
+        minerId: "miner-a",
+        minerName: "WorkerA",
+        customerName: "Alice",
+        pool: "Luxor",
+        downSince: NOW,
+      },
+    ]);
+  });
+
   it("treats Braiins state off as down and state ok as up", async () => {
     poolSubaccountFindManyMock.mockResolvedValue([BRAIINS_SUBACCOUNT]);
     minerFindManyMock.mockResolvedValue([BRAIINS_MINER]);

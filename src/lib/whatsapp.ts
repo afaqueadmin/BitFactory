@@ -32,6 +32,21 @@ function recipientNumbers(): string[] {
 }
 
 /**
+ * True once every Twilio env var this sender needs is set. Lets a caller
+ * (e.g. a retry loop around sendMinerDownWhatsAppAlert) skip extra attempts
+ * while WhatsApp is still dormant, instead of retrying a send that can only
+ * ever return "not configured".
+ */
+export function isTwilioConfigured(): boolean {
+  return Boolean(
+    process.env.TWILIO_ACCOUNT_SID &&
+    process.env.TWILIO_AUTH_TOKEN &&
+    process.env.TWILIO_WHATSAPP_FROM &&
+    process.env.TWILIO_TEMPLATE_SID,
+  );
+}
+
+/**
  * Sends one WhatsApp message per number in MINER_DOWN_ALERT_WHATSAPP_NUMBERS
  * using the pre-approved template named by TWILIO_TEMPLATE_SID, with the
  * miner names/customers/down-since times as template variables.
