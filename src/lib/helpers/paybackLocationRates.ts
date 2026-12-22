@@ -80,7 +80,10 @@ export const resolveLocationRates = (
       ) as Record<MinerModel, number | null>;
     return {
       spaceId: space.id,
-      label: spaceLabel(space),
+      // Clients and the self-mining account pick by country, not by which
+      // Space (company name) backs it - spaceLabel() stays for the admin
+      // rate-editing table, which does need to tell spaces apart.
+      label: space.location,
       bill: per("monthlyAmount"),
       machineCost: per("machineCost"),
     };

@@ -76,7 +76,7 @@ describe("resolveLocationRates", () => {
     expect(resolved).toEqual([
       {
         spaceId: "A",
-        label: "Hall A — Ethiopia",
+        label: "Ethiopia",
         bill: { S21PRO: 199, S21XP: null },
         machineCost: { S21PRO: 3000, S21XP: null },
       },
