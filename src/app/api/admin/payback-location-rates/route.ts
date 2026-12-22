@@ -6,6 +6,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import type { Role } from "@prisma/client";
 import {
+  billHostingMismatch,
   isMinerModel,
   isRateProfile,
   PaybackRateField,
@@ -15,7 +16,15 @@ import {
 // Accounts that open the client payback page with their own data (a
 // Guildmember sees their Guildmaster's).
 const RATE_ROLES: Role[] = ["CLIENT", "GUILDMASTER", "SIMULATED"];
-const FIELDS: PaybackRateField[] = ["monthlyAmount", "machineCost"];
+const FIELDS: PaybackRateField[] = [
+  "monthlyAmount",
+  "machineCost",
+  "hostingRate",
+];
+
+// Hosting Charges and the monthly bill must be saved (or cleared) together;
+// a mismatch is a 400, not the generic 500 the outer catch returns.
+class RateValidationError extends Error {}
 
 const PERMISSIONS = {
   CLIENT: {
@@ -38,7 +47,7 @@ const loadRates = async (
   const [spaces, rows] = await Promise.all([
     prisma.space.findMany({
       select: { id: true, name: true, location: true },
-      orderBy: { name: "asc" },
+      orderBy: { createdAt: "asc" },
     }),
     prisma.paybackLocationRate.findMany({
       where: {
@@ -51,6 +60,7 @@ const loadRates = async (
         userId: true,
         monthlyAmount: true,
         machineCost: true,
+        hostingRate: true,
       },
     }),
   ]);
@@ -59,6 +69,7 @@ const loadRates = async (
     minerModel: r.minerModel,
     monthlyAmount: toNumber(r.monthlyAmount),
     machineCost: toNumber(r.machineCost),
+    hostingRate: toNumber(r.hostingRate),
     isDefault: r.userId === null,
   }));
   return {
@@ -130,11 +141,14 @@ type Cell = {
 /**
  * PUT /api/admin/payback-location-rates
  * Body: { profile: "CLIENT" | "COMPANY", userId: string | null,
- *         rates: [{ spaceId, minerModel, monthlyAmount?, machineCost? }] }
+ *         rates: [{ spaceId, minerModel, monthlyAmount?, machineCost?,
+ *                    hostingRate? }] }
  *
  * Per cell and field: a number sets it, null clears it, a missing field is
- * left alone. A row with both values cleared is deleted. COMPANY rates have
- * no client (userId must be null). Cells not listed are left alone.
+ * left alone. A row with every value cleared is deleted. monthlyAmount and
+ * hostingRate must end up both set or both null on the same row (400
+ * otherwise); machineCost is independent. COMPANY rates have no client
+ * (userId must be null). Cells not listed are left alone.
  */
 export async function PUT(request: NextRequest) {
   try {
@@ -213,19 +227,27 @@ export async function PUT(request: NextRequest) {
         };
         const existing = await tx.paybackLocationRate.findFirst({
           where: key,
-          select: { id: true, monthlyAmount: true, machineCost: true },
+          select: {
+            id: true,
+            monthlyAmount: true,
+            machineCost: true,
+            hostingRate: true,
+          },
         });
-        const next = {
-          monthlyAmount:
-            cell.monthlyAmount !== undefined
-              ? cell.monthlyAmount
-              : toNumber(existing?.monthlyAmount ?? null),
-          machineCost:
-            cell.machineCost !== undefined
-              ? cell.machineCost
-              : toNumber(existing?.machineCost ?? null),
-        };
-        const empty = next.monthlyAmount === null && next.machineCost === null;
+        const next = Object.fromEntries(
+          FIELDS.map((field) => [
+            field,
+            cell[field] !== undefined
+              ? cell[field]
+              : toNumber(existing?.[field] ?? null),
+          ]),
+        ) as Record<PaybackRateField, number | null>;
+        if (billHostingMismatch(next.monthlyAmount, next.hostingRate)) {
+          throw new RateValidationError(
+            "Hosting Charges and Monthly Bill must be set, or cleared, together for this location and model.",
+          );
+        }
+        const empty = FIELDS.every((field) => next[field] === null);
         if (existing && empty) {
           await tx.paybackLocationRate.delete({ where: { id: existing.id } });
         } else if (existing) {
@@ -249,6 +271,9 @@ export async function PUT(request: NextRequest) {
       data: await loadRates(profile, userId),
     });
   } catch (error) {
+    if (error instanceof RateValidationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error("[Payback Location Rates API] PUT error:", error);
     return NextResponse.json(
       { success: false, error: "Failed to save location rates" },

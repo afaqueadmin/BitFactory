@@ -500,6 +500,10 @@ export default function PaybackAnalysisSettingsPage() {
             S21PRO: config?.s21proMonthlyInvoicingAmount,
             S21XP: config?.s21xpMonthlyInvoicingAmount,
           },
+          hostingRate: {
+            S21PRO: config?.s21proHostingCharges,
+            S21XP: config?.s21xpHostingCharges,
+          },
           // A blank client machine cost is invoiced amount minus the bill.
           machineCost: {},
         }}

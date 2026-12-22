@@ -1208,6 +1208,9 @@ model PaybackLocationRate {
   userId        String?
   monthlyAmount Decimal?           @db.Decimal(12, 2)
   machineCost   Decimal?           @db.Decimal(12, 2)
+  /// Display-only $/kWh shown next to the bill; set and cleared together
+  /// with monthlyAmount (CHECK), unlike machineCost which stands alone.
+  hostingRate   Decimal?           @db.Decimal(10, 5)
   updatedById   String?
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt

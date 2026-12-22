@@ -470,9 +470,9 @@ export default function PaybackAnalysisCompanyPage() {
             0),
         capital,
         purchase: capital,
-        hostingRate: isXp
-          ? config.s21xpHostingCharges
-          : config.s21proHostingCharges,
+        hostingRate:
+          selectedLocation?.hostingRate[miner] ??
+          (isXp ? config.s21xpHostingCharges : config.s21proHostingCharges),
         powerKw: isXp
           ? config.s21xpPowerConsumption
           : config.s21proPowerConsumption,

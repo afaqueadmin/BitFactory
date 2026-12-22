@@ -33,6 +33,7 @@ interface RateRow {
   minerModel: string;
   monthlyAmount: number | null;
   machineCost: number | null;
+  hostingRate: number | null;
 }
 
 interface ClientOption {
@@ -41,7 +42,18 @@ interface ClientOption {
   email: string;
 }
 
-const FIELDS: PaybackRateField[] = ["monthlyAmount", "machineCost"];
+// Bill and Hosting Charges stay next to each other (they are saved and
+// cleared together); Machine Cost, independent, comes last.
+const FIELDS: PaybackRateField[] = [
+  "monthlyAmount",
+  "hostingRate",
+  "machineCost",
+];
+const FIELD_STEP: Record<PaybackRateField, string> = {
+  monthlyAmount: "0.01",
+  machineCost: "0.01",
+  hostingRate: "0.00001",
+};
 
 type Cells = Record<string, string>; // `${spaceId}:${model}:${field}` -> typed value
 
@@ -191,12 +203,15 @@ export default function PaybackLocationRatesCard({
       </Typography>
       <Typography sx={{ mb: 2, fontSize: 13, color: d.muted }}>
         {isClient
-          ? "Monthly invoicing amount and machine cost per miner at each location. Pick a client to give them their own values. A blank cell uses the "
-          : "Monthly operating cost and machine cost per miner at each location, for self-mining accounts. A blank cell uses the "}
+          ? "Monthly invoicing amount, hosting charges and machine cost per miner at each location. Pick a client to give them their own values. A blank cell uses the "
+          : "Monthly operating cost, hosting charges and machine cost per miner at each location, for self-mining accounts. A blank cell uses the "}
         {client ? "location's default, then the " : ""}
         {isClient
           ? "Standard Monthly Amount above; a blank machine cost uses the client's invoiced amount minus the monthly bill."
           : "Standard values above."}
+        {
+          " Hosting Charges and the bill are saved and cleared together; Machine Cost stands on its own."
+        }
       </Typography>
 
       {isClient && (
@@ -248,6 +263,9 @@ export default function PaybackLocationRatesCard({
                   <TableCell key={`${m}:bill`}>
                     {MINER_LABELS[m]} {billName} ($ / month)
                   </TableCell>,
+                  <TableCell key={`${m}:hosting`}>
+                    {MINER_LABELS[m]} Hosting Charges ($/kWh)
+                  </TableCell>,
                   <TableCell key={`${m}:cost`}>
                     {MINER_LABELS[m]} Machine cost ($)
                   </TableCell>,
@@ -273,10 +291,14 @@ export default function PaybackLocationRatesCard({
                             })
                           }
                           inputProps={{
-                            step: "0.01",
+                            step: FIELD_STEP[f],
                             min: "0",
                             "aria-label": `${spaceLabel(s)} ${MINER_LABELS[m]} ${
-                              f === "machineCost" ? "machine cost" : billName
+                              f === "machineCost"
+                                ? "machine cost"
+                                : f === "hostingRate"
+                                  ? "hosting charges"
+                                  : billName
                             }`,
                           }}
                           sx={{ width: 140 }}

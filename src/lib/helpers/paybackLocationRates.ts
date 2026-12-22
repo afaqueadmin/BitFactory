@@ -13,8 +13,8 @@ export type PaybackRateProfile = "CLIENT" | "COMPANY";
 export const isRateProfile = (value: unknown): value is PaybackRateProfile =>
   value === "CLIENT" || value === "COMPANY";
 
-/** The two values a location row can carry. */
-export type PaybackRateField = "monthlyAmount" | "machineCost";
+/** The three values a location row can carry. */
+export type PaybackRateField = "monthlyAmount" | "machineCost" | "hostingRate";
 
 export interface PaybackRateSpace {
   id: string;
@@ -28,6 +28,7 @@ export interface PaybackRateRow {
   userId: string | null;
   monthlyAmount: number | null;
   machineCost: number | null;
+  hostingRate: number | null;
 }
 
 /** One location as a payback page sees it. null = not set there, so the
@@ -37,6 +38,7 @@ export interface ResolvedLocationRate {
   label: string;
   bill: Record<MinerModel, number | null>;
   machineCost: Record<MinerModel, number | null>;
+  hostingRate: Record<MinerModel, number | null>;
 }
 
 export const spaceLabel = (space: PaybackRateSpace): string =>
@@ -86,6 +88,7 @@ export const resolveLocationRates = (
       label: space.location,
       bill: per("monthlyAmount"),
       machineCost: per("machineCost"),
+      hostingRate: per("hostingRate"),
     };
   });
 
@@ -93,6 +96,13 @@ export const hasAnyRate = (loc: ResolvedLocationRate): boolean =>
   PAYBACK_RATE_MODELS.some(
     (m) => loc.bill[m] !== null || loc.machineCost[m] !== null,
   );
+
+/** Hosting Charges and the monthly bill describe the same contracted rate
+ * and must be set, or cleared, together. Machine cost stands alone. */
+export const billHostingMismatch = (
+  monthlyAmount: number | null,
+  hostingRate: number | null,
+): boolean => (monthlyAmount === null) !== (hostingRate === null);
 
 /** Breakeven at a different monthly bill for one stored day; the stored
  * value stays when that day has no usable hashprice. */

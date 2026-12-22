@@ -514,6 +514,10 @@ export default function PaybackAnalysisCompanySettingsPage() {
             S21PRO: config?.s21proMonthlyInvoicingAmount,
             S21XP: config?.s21xpMonthlyInvoicingAmount,
           },
+          hostingRate: {
+            S21PRO: config?.s21proHostingCharges,
+            S21XP: config?.s21xpHostingCharges,
+          },
           machineCost: {
             S21PRO: config?.s21proMachineCost,
             S21XP: config?.s21xpMachineCost,

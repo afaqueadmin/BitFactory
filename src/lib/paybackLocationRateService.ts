@@ -31,12 +31,14 @@ const loadRows = async (
       userId: true,
       monthlyAmount: true,
       machineCost: true,
+      hostingRate: true,
     },
   });
   return rows.map((r) => ({
     ...r,
     monthlyAmount: r.monthlyAmount === null ? null : Number(r.monthlyAmount),
     machineCost: r.machineCost === null ? null : Number(r.machineCost),
+    hostingRate: r.hostingRate === null ? null : Number(r.hostingRate),
   }));
 };
 
@@ -49,7 +51,7 @@ export const loadLocationRates = async (
   const [spaces, rows] = await Promise.all([
     prisma.space.findMany({
       select: { id: true, name: true, location: true },
-      orderBy: { name: "asc" },
+      orderBy: { createdAt: "asc" },
     }),
     loadRows(profile, userId),
   ]);
