@@ -51,7 +51,7 @@ import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
 // Past price and cost match PaybackHistoryChart 1:1 (the "Buy vs Mine"
 // chart this one continues); the forecast is light green so it reads as a
 // different, estimated series.
-const COLOR_COST = "#1976D2";
+const BASE_COLOR_COST = "#1976D2";
 const COLOR_PRICE = "#F59E0B";
 const COLOR_FORECAST = "#4CC38A";
 
@@ -350,7 +350,9 @@ function KpiCard({
 }
 
 export default function BtcPriceForecastPage() {
-  const { d, fonts } = useDaylight();
+  const { d, fonts, arctic, darkMode } = useDaylight();
+  const glow = arctic && darkMode;
+  const COLOR_COST = glow ? "#4DA6FF" : BASE_COLOR_COST;
   const isMobile = useMediaQuery("(max-width:599.95px)");
   const [miner, setMiner] = useState<MinerModel>("S21PRO");
   const [os, setOs] = useState<OsVariant>("STOCK");

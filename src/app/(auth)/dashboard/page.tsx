@@ -29,7 +29,6 @@ import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalance
 import PaidOutlinedIcon from "@mui/icons-material/PaidOutlined";
 import HourglassBottomOutlinedIcon from "@mui/icons-material/HourglassBottomOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
-import MonetizationOnOutlinedIcon from "@mui/icons-material/MonetizationOnOutlined";
 import DashboardHeader from "@/components/DashboardHeader";
 import SimulationRequestCard from "@/components/daylight/SimulationRequestCard";
 import FactoryStatusCard from "@/components/daylight/FactoryStatusCard";
@@ -37,6 +36,7 @@ import StatCard from "@/components/daylight/StatCard";
 import Segmented from "@/components/daylight/Segmented";
 import PillTab from "@/components/daylight/PillTab";
 import MiningEarningsChart from "@/components/MiningEarningsChart";
+import MinerHero from "@/components/premium/MinerHero";
 import { useUser } from "@/lib/hooks/useUser";
 import { useBitcoinLivePrice } from "@/components/useBitcoinLivePrice";
 import { formatValue } from "@/lib/helpers/formatValue";
@@ -60,7 +60,7 @@ export default function DashboardPage() {
   const { loading, error } = useUser();
   const { queryParam: subaccountsParam } = useSubaccountFilter();
   const theme = useTheme();
-  const { d, darkMode, fonts } = useDaylight();
+  const { d, fonts } = useDaylight();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const [balance, setBalance] = React.useState<number>(0);
   const [balanceLoading, setBalanceLoading] = React.useState(true);
@@ -449,35 +449,66 @@ export default function DashboardPage() {
       {/* Potential Customers only: request a simulated account. */}
       <SimulationRequestCard />
 
-      {/* Total Earning hero (guide §5 gradient area, mirrors the Wallet
-          page's Total Earnings hero: big USD headline, BTC underneath). */}
+      {/* Total Earning hero: lifetime revenue beside the machine that earns it.
+          Its fans turn only while workers are running. Dark in both themes,
+          like the product photo. */}
       <Box
         sx={{
+          position: "relative",
+          isolation: "isolate",
+          overflow: "hidden",
           display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "20px",
-          p: { xs: "16px 18px", sm: "18px 26px" },
+          alignItems: { xs: "flex-end", sm: "center" },
+          minHeight: { xs: 330, sm: 300, lg: 340 },
+          p: { xs: "22px 20px", sm: "32px 38px" },
           mb: { xs: "14px", sm: "18px" },
-          borderRadius: RADIUS_CARD,
-          background: darkMode
-            ? d.mint
-            : "linear-gradient(110deg, #EDF8FF, #F0FAF6)",
-          border: `1px solid ${darkMode ? d.borderMint : "#D7EAF3"}`,
-          boxShadow: d.shadow,
+          borderRadius: "22px",
+          color: "#EEF6FC",
+          background:
+            "radial-gradient(70% 110% at 78% 46%, #0C2C4A 0%, #071625 48%, #04080D 100%)",
+          border: "1px solid rgba(125,211,252,.16)",
+          boxShadow: "0 40px 80px -50px rgba(14,165,233,.55)",
         }}
       >
+        <Box
+          aria-hidden
+          sx={{
+            position: "absolute",
+            zIndex: -1,
+            top: "50%",
+            right: { xs: "-20%", sm: "-3%", lg: "4%" },
+            height: { xs: "92%", sm: "116%" },
+            aspectRatio: "1",
+            transform: { xs: "translateY(-66%)", sm: "translateY(-50%)" },
+            maskImage:
+              "radial-gradient(closest-side, #000 66%, transparent 100%)",
+          }}
+        >
+          <MinerHero running={workersStats.activeWorkers > 0} priority />
+        </Box>
+        {/* Keeps the figures readable over the photo */}
+        <Box
+          aria-hidden
+          sx={{
+            position: "absolute",
+            zIndex: -1,
+            inset: 0,
+            background: {
+              xs: "linear-gradient(0deg, #04080D 26%, rgba(4,8,13,.72) 46%, transparent 78%)",
+              sm: "linear-gradient(90deg, #050B12 16%, rgba(5,11,18,.78) 38%, transparent 62%)",
+            },
+          }}
+        />
         <Box>
-          <Typography sx={{ fontSize: 12, color: d.muted }}>
+          <Typography sx={{ fontSize: 14, color: "#A9BCCB" }}>
             Total Earning
           </Typography>
           {totalEarningsLoading || !btcPriceUsd ? (
             <Box
               sx={{ display: "flex", alignItems: "center", gap: 1, mt: "8px" }}
             >
-              <CircularProgress size={20} sx={{ color: d.action }} />
-              <Typography sx={{ fontSize: 13, color: d.muted }}>
+              <CircularProgress size={20} sx={{ color: "#7DD3FC" }} />
+              <Typography sx={{ fontSize: 13, color: "#A9BCCB" }}>
                 Loading...
               </Typography>
             </Box>
@@ -486,24 +517,23 @@ export default function DashboardPage() {
               <Typography
                 sx={{
                   fontFamily: fonts.heading,
-                  fontWeight: 750,
-                  fontSize: { xs: 28, sm: 34 },
-                  lineHeight: 1.25,
-                  letterSpacing: "-1.2px",
-                  color: d.text,
-                  mt: "2px",
+                  fontWeight: 600,
+                  fontSize: { xs: 42, sm: 54, lg: 66 },
+                  lineHeight: 1.1,
+                  letterSpacing: "-.04em",
+                  mt: "6px",
                   fontVariantNumeric: "tabular-nums",
                 }}
               >
                 {formatValue(totalEarningsUsd, "currency")}
               </Typography>
-              <Typography sx={{ fontSize: 11, color: d.muted, mt: "4px" }}>
+              <Typography sx={{ fontSize: 13, color: "#A9BCCB", mt: "12px" }}>
                 <Box
                   component="span"
                   sx={{
-                    fontSize: 13,
+                    fontSize: 16,
                     fontWeight: 600,
-                    color: d.cardMuted,
+                    color: "#7DD3FC",
                     fontVariantNumeric: "tabular-nums",
                   }}
                 >
@@ -513,21 +543,6 @@ export default function DashboardPage() {
               </Typography>
             </>
           )}
-        </Box>
-        <Box
-          aria-hidden
-          sx={{
-            display: "grid",
-            placeItems: "center",
-            flexShrink: 0,
-            width: { xs: 42, sm: 48 },
-            height: { xs: 42, sm: 48 },
-            borderRadius: "14px",
-            bgcolor: d.surface,
-            color: d.success,
-          }}
-        >
-          <MonetizationOnOutlinedIcon sx={{ fontSize: { xs: 22, sm: 24 } }} />
         </Box>
       </Box>
 

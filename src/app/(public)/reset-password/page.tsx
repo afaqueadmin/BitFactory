@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useState } from "react";
 import {
   Alert,
@@ -14,7 +13,8 @@ import {
 } from "@mui/material";
 import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
-import { RADIUS_CARD, logoFilter, useDaylight } from "@/lib/daylight";
+import BrandLogo from "@/components/premium/BrandLogo";
+import { useDaylight } from "@/lib/daylight";
 
 type LinkState =
   | { status: "checking" }
@@ -28,7 +28,7 @@ type LinkState =
  * once, then removed from the address bar.
  */
 export default function ResetPassword() {
-  const { d, darkMode, fonts } = useDaylight();
+  const { d, fonts } = useDaylight();
   const [token, setToken] = useState<string | null>(null);
   const [link, setLink] = useState<LinkState>({ status: "checking" });
   const [password, setPassword] = useState("");
@@ -141,37 +141,21 @@ export default function ResetPassword() {
   return (
     <Box
       sx={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        p: 2,
-        bgcolor: d.canvas,
+        width: "100%",
         fontFamily: fonts.body,
       }}
     >
       <Box
         sx={{
-          p: 4,
           width: "100%",
           maxWidth: 400,
           display: "flex",
           flexDirection: "column",
-          alignItems: "center",
-          bgcolor: d.surface,
-          border: `1px solid ${d.border}`,
-          borderRadius: RADIUS_CARD,
-          boxShadow: d.shadow,
+          alignItems: "flex-start",
         }}
       >
-        <Box mb={1} sx={{ display: "flex", justifyContent: "center" }}>
-          <Image
-            src="/BitfactoryLogo.webp"
-            alt="BitFactory Logo"
-            width={220}
-            height={110}
-            style={{ height: "auto", filter: logoFilter(darkMode) }}
-          />
+        <Box mb={4}>
+          <BrandLogo width={210} />
         </Box>
         <Typography
           component="h1"

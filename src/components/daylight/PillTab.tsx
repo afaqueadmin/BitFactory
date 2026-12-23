@@ -21,7 +21,7 @@ export default function PillTab({
   dot?: string;
   children: React.ReactNode;
 }) {
-  const { d, fonts } = useDaylight();
+  const { d, fonts, arctic } = useDaylight();
   return (
     <Box
       component="button"
@@ -47,6 +47,13 @@ export default function PillTab({
         "&:hover": { bgcolor: active ? d.skySoft : d.hover },
         "&:focus-visible": focusRing(d.action),
         [MQ.mobile]: { minHeight: 44, px: "10px", fontSize: 10 },
+        ...(arctic && {
+          borderRadius: "10px",
+          fontSize: 12.5,
+          transition: "background-color .2s, color .2s, box-shadow .2s",
+          boxShadow: active ? `inset 0 0 0 1px ${d.borderSky}` : "none",
+          [MQ.mobile]: { minHeight: 44, px: "12px", fontSize: 12 },
+        }),
       }}
     >
       {dot && (

@@ -1,0 +1,248 @@
+/* Client portal extras. Every selector starts with .bf- so nothing here can
+   reach admin, franchise or print pages. */
+.bf-scope {
+  --bf-canvas: #eff4f8;
+  --bf-ice: #0274ad;
+  --bf-text-2: #46596b;
+  --bf-line: rgba(11, 32, 50, 0.09);
+  --bf-line-2: rgba(11, 32, 50, 0.18);
+  --bf-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.bf-scope[data-mode="dark"] {
+  --bf-canvas: #080c11;
+  --bf-ice: #7dd3fc;
+  --bf-text-2: #a3b4c3;
+  --bf-line: rgba(255, 255, 255, 0.07);
+  --bf-line-2: rgba(255, 255, 255, 0.14);
+}
+.bf-scope ::selection {
+  background: #0284c7;
+  color: #fff;
+}
+
+/* Entrance: page blocks rise in once, one after the other */
+.bf-rise,
+.bf-main > * > * {
+  animation: bf-rise 0.38s var(--bf-ease, ease) backwards;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+.bf-main > * > *:nth-child(2) {
+  --i: 1;
+}
+.bf-main > * > *:nth-child(3) {
+  --i: 2;
+}
+.bf-main > * > *:nth-child(4) {
+  --i: 3;
+}
+.bf-main > * > *:nth-child(n + 5) {
+  --i: 4;
+}
+@keyframes bf-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* The loading outline is there at once */
+.bf-main > .bf-still > * {
+  animation: none;
+}
+
+/* Menu item whose page is still on its way */
+a:has(> .bf-pending) {
+  background-color: rgba(56, 189, 248, 0.14);
+}
+.bf-pending {
+  display: none;
+}
+.bf-pending-line {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 1400;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #0ea5e9, transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: bf-pending 1s linear infinite;
+}
+@keyframes bf-pending {
+  from {
+    background-position: -60% 0;
+  }
+  to {
+    background-position: 160% 0;
+  }
+}
+
+/* Cards that answer the pointer */
+.bf-lift {
+  transition:
+    transform 0.35s var(--bf-ease),
+    border-color 0.35s,
+    box-shadow 0.35s;
+}
+@media (hover: hover) {
+  .bf-lift:hover {
+    transform: translateY(-3px);
+  }
+}
+
+/* Fans */
+.bf-rotor {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.bf-rotor[data-spinning="true"] {
+  animation: bf-spin var(--bf-rev, 1s) linear infinite;
+  will-change: transform;
+}
+@keyframes bf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.bf-machine {
+  position: relative;
+  aspect-ratio: 1;
+}
+.bf-machine img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.bf-fan {
+  position: absolute;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, #0a1119 0 30%, #04070b 75%);
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.9);
+}
+.bf-fan > .bf-fan-square {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 100%;
+  aspect-ratio: 1;
+  transform: translateY(-50%) scaleY(var(--sy));
+}
+.bf-fan::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle at 30% 22%,
+      rgba(186, 230, 253, 0.2),
+      transparent 48%
+    ),
+    radial-gradient(circle, transparent 60%, rgba(2, 5, 9, 0.75) 100%);
+}
+
+/* Air pushed out by the two main fans */
+.bf-air {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.bf-air i {
+  position: absolute;
+  right: 74%;
+  width: 34%;
+  height: 1px;
+  background: linear-gradient(
+    270deg,
+    transparent,
+    rgba(186, 230, 253, 0.55),
+    transparent
+  );
+  opacity: 0;
+  animation: bf-air 2.8s linear infinite;
+}
+@keyframes bf-air {
+  0% {
+    transform: translateX(45%) scaleX(0.4);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateX(-70%) scaleX(1.2);
+    opacity: 0;
+  }
+}
+
+/* Sound meter in the top bar */
+.bf-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+.bf-meter i {
+  width: 2px;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: height 0.3s;
+}
+.bf-meter[data-on="true"] i {
+  height: 14px;
+  animation: bf-meter 1s ease-in-out infinite alternate;
+}
+.bf-meter[data-on="true"] i:nth-child(2) {
+  animation-delay: -0.35s;
+}
+.bf-meter[data-on="true"] i:nth-child(3) {
+  animation-delay: -0.7s;
+}
+.bf-meter[data-on="true"] i:nth-child(4) {
+  animation-delay: -0.15s;
+}
+@keyframes bf-meter {
+  from {
+    transform: scaleY(0.25);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.bf-live {
+  animation: bf-live 2.4s ease-out infinite;
+}
+@keyframes bf-live {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bf-rise,
+  .bf-main > * > *,
+  .bf-rotor,
+  .bf-air i,
+  .bf-meter i,
+  .bf-live,
+  .bf-pending-line {
+    animation: none !important;
+  }
+  .bf-lift,
+  .bf-lift:hover {
+    transition: none;
+    transform: none;
+  }
+  .bf-air {
+    display: none;
+  }
+}

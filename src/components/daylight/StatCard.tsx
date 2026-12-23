@@ -39,7 +39,7 @@ export default function StatCard({
   isLoading = false,
   valueColor,
 }: StatCardProps) {
-  const { d, fonts } = useDaylight();
+  const { d, fonts, arctic } = useDaylight();
 
   const toneStyles = {
     sky: { bg: d.skySoft, border: d.borderSky, icon: d.action },
@@ -52,6 +52,7 @@ export default function StatCard({
     <Box
       role="article"
       aria-label={title}
+      className={arctic ? "bf-lift" : undefined}
       sx={{
         minWidth: 0,
         height: "100%",
@@ -61,6 +62,15 @@ export default function StatCard({
         boxShadow: d.shadow,
         p: { xs: "15px 13px", sm: "19px 20px" },
         fontFamily: fonts.body,
+        // Arctic: one quiet surface; the tone only lights the icon corner.
+        ...(arctic && {
+          bgcolor: d.surface,
+          backgroundImage: `radial-gradient(150px 110px at 100% 0%, ${toneStyles.bg}, transparent)`,
+          borderColor: d.border,
+          "@media (hover: hover)": {
+            "&:hover": { borderColor: toneStyles.border },
+          },
+        }),
       }}
     >
       <Box
@@ -86,6 +96,13 @@ export default function StatCard({
             bgcolor: d.surface,
             color: toneStyles.icon,
             "& svg": { fontSize: { xs: 13, sm: 16 } },
+            ...(arctic && {
+              bgcolor: toneStyles.bg,
+              border: `1px solid ${toneStyles.border}`,
+              width: { xs: 26, sm: 34 },
+              height: { xs: 26, sm: 34 },
+              borderRadius: "10px",
+            }),
           }}
         >
           {icon}

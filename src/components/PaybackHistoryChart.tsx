@@ -55,10 +55,10 @@ const RANGE_LABELS: Record<PaybackHistoryRange, string> = {
   ALL: "All",
 };
 
-const COLOR_STOCK_OS = "#1976D2"; // blue
-const COLOR_CUSTOM_OS = "#2E7D32"; // green
+const BASE_COLOR_STOCK_OS = "#1976D2"; // blue
+const BASE_COLOR_CUSTOM_OS = "#2E7D32"; // green
 const COLOR_BTC_PRICE = "#F59E0B"; // amber / gold
-const COLOR_DEPRECIATION = "#AD4840"; // muted red
+const BASE_COLOR_DEPRECIATION = "#AD4840"; // muted red
 
 const BASE_TITLE = "Buy BTC vs Mine BTC";
 
@@ -101,7 +101,11 @@ export default function PaybackHistoryChart({
 }: PaybackHistoryChartProps) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
-  const { d, fonts } = useDaylight();
+  const { d, fonts, arctic, darkMode } = useDaylight();
+  const glow = arctic && darkMode;
+  const COLOR_STOCK_OS = glow ? "#4DA6FF" : BASE_COLOR_STOCK_OS;
+  const COLOR_CUSTOM_OS = glow ? "#3ECF8E" : BASE_COLOR_CUSTOM_OS;
+  const COLOR_DEPRECIATION = glow ? "#FF7B7B" : BASE_COLOR_DEPRECIATION;
   const [range, setRange] = useState<PaybackHistoryRange>("30D");
 
   const heading = useMemo(
@@ -260,7 +264,7 @@ export default function PaybackHistoryChart({
               }),
               "&.Mui-selected": {
                 bgcolor: daylight ? d.action : "primary.main",
-                color: "#fff",
+                color: daylight ? d.onAction : "#fff",
                 borderColor: daylight ? d.action : undefined,
                 "&:hover": {
                   bgcolor: daylight ? d.actionHover : "primary.dark",

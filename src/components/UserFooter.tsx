@@ -2,9 +2,8 @@
 
 import React from "react";
 import { Box, Typography, useTheme } from "@mui/material";
-import Image from "next/image";
 import Link from "next/link";
-import { logoFilter } from "@/lib/daylight";
+import BrandLogo from "@/components/premium/BrandLogo";
 
 export default function UserFooter() {
   const theme = useTheme();
@@ -16,10 +15,6 @@ export default function UserFooter() {
         py: 4,
         px: 2,
         mt: "auto",
-        backgroundColor:
-          theme.palette.mode === "dark"
-            ? "rgba(0, 0, 0, 0.8)"
-            : "rgba(248, 249, 250, 0.8)",
         borderTop: `1px solid ${theme.palette.divider}`,
         display: "flex",
         flexDirection: "column",
@@ -29,18 +24,7 @@ export default function UserFooter() {
     >
       {/* Logo */}
       <Link href="/dashboard">
-        <Image
-          src="/BitfactoryLogo.webp"
-          alt="BitFactory Logo"
-          width={180}
-          height={90}
-          priority
-          style={{
-            cursor: "pointer",
-            height: "auto",
-            filter: logoFilter(theme.palette.mode === "dark"),
-          }}
-        />
+        <BrandLogo width={150} />
       </Link>
 
       {/* Copyright Text */}

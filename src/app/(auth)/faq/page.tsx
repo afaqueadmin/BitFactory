@@ -359,7 +359,7 @@ export default function FaqPage() {
               minHeight: 42,
               borderRadius: "8px",
               bgcolor: d.action,
-              color: "#fff",
+              color: d.onAction,
               boxShadow: "none",
               px: "16px",
               width: { xs: "100%", sm: "auto" },

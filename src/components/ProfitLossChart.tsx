@@ -48,7 +48,7 @@ interface ProfitLossChartProps {
 }
 
 const COLOR_ELECTRICITY = "#ffb300";
-const COLOR_HARDWARE = "#5c6bc0";
+const BASE_COLOR_HARDWARE = "#5c6bc0";
 const COLOR_REVENUE = "#00bfa5";
 const COLOR_PROFIT = "#4caf50";
 const COLOR_LOSS = "#f44336";
@@ -64,7 +64,9 @@ export default function ProfitLossChart({
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const isDark = theme.palette.mode === "dark";
-  const { d, fonts } = useDaylight();
+  const { d, fonts, arctic, darkMode } = useDaylight();
+  const glow = arctic && darkMode;
+  const COLOR_HARDWARE = glow ? "#8C9BFF" : BASE_COLOR_HARDWARE;
   const [data, setData] = useState<ProfitLossResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

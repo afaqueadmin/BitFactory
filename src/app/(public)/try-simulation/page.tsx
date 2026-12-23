@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -11,7 +10,8 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { RADIUS_CARD, logoFilter, useDaylight } from "@/lib/daylight";
+import BrandLogo from "@/components/premium/BrandLogo";
+import { useDaylight } from "@/lib/daylight";
 
 /**
  * Public simulated-account signup. The account mirrors one real BitFactory miner
@@ -19,7 +19,7 @@ import { RADIUS_CARD, logoFilter, useDaylight } from "@/lib/daylight";
  * emailed, which is also how the email address is verified.
  */
 export default function TrySimulation() {
-  const { d, darkMode, fonts } = useDaylight();
+  const { d, fonts } = useDaylight();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
@@ -85,37 +85,21 @@ export default function TrySimulation() {
   return (
     <Box
       sx={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        p: 2,
-        bgcolor: d.canvas,
+        width: "100%",
         fontFamily: fonts.body,
       }}
     >
       <Box
         sx={{
-          p: 4,
           width: "100%",
           maxWidth: 420,
           display: "flex",
           flexDirection: "column",
-          alignItems: "center",
-          bgcolor: d.surface,
-          border: `1px solid ${d.border}`,
-          borderRadius: RADIUS_CARD,
-          boxShadow: d.shadow,
+          alignItems: "flex-start",
         }}
       >
-        <Box mb={1} sx={{ display: "flex", justifyContent: "center" }}>
-          <Image
-            src="/BitfactoryLogo.webp"
-            alt="BitFactory Logo"
-            width={220}
-            height={110}
-            style={{ height: "auto", filter: logoFilter(darkMode) }}
-          />
+        <Box mb={4}>
+          <BrandLogo width={210} />
         </Box>
         <Typography
           component="h1"

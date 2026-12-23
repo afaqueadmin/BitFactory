@@ -21,7 +21,6 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  CircularProgress,
   Alert,
   TextField,
   InputAdornment,
@@ -68,6 +67,7 @@ import { resolvePurchasePrice } from "@/lib/helpers/paybackPurchasePrice";
 import { usdToBtc } from "@/lib/helpers/paybackBtcCalculations";
 import { buildBtcScenarioRows, formatBtc } from "@/lib/helpers/paybackBtcRows";
 import PaybackBtcYearlyCard from "@/components/payback/PaybackBtcYearlyCard";
+import PageSkeleton from "@/components/premium/PageSkeleton";
 import Segmented, { SegmentedOption } from "@/components/daylight/Segmented";
 import ToggleChip from "@/components/daylight/ToggleChip";
 import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
@@ -1159,7 +1159,7 @@ export default function PaybackAnalysisPage() {
     borderRadius: "8px",
     minHeight: 40,
     bgcolor: d.action,
-    color: "#fff",
+    color: d.onAction,
     boxShadow: "none",
     "&:hover": { bgcolor: d.actionHover, boxShadow: "none" },
     "&.Mui-disabled": { bgcolor: d.border, color: d.muted },
@@ -1178,18 +1178,7 @@ export default function PaybackAnalysisPage() {
 
   // Show loading state
   if (configLoading) {
-    return (
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          minHeight: "400px",
-        }}
-      >
-        <CircularProgress sx={{ color: d.action }} />
-      </Box>
-    );
+    return <PageSkeleton />;
   }
 
   // Show error state
@@ -1662,7 +1651,7 @@ export default function PaybackAnalysisPage() {
                         textTransform: "uppercase",
                         color: d.muted,
                         borderBottomColor: d.border,
-                        minWidth: { xs: 130, sm: 200 },
+                        minWidth: 130,
                         px: { xs: 1, sm: 1.5 },
                         py: { xs: "9px", sm: "11px" },
                         whiteSpace: "nowrap",
@@ -1681,7 +1670,7 @@ export default function PaybackAnalysisPage() {
                           textTransform: "uppercase",
                           color: d.muted,
                           lineHeight: 1.25,
-                          px: { xs: 0.75, sm: 1.25 },
+                          px: { xs: 0.75, sm: 0.75 },
                           py: { xs: "9px", sm: "11px" },
                           borderLeft: `1px solid ${d.border}`,
                           borderBottomColor: d.border,
@@ -1735,10 +1724,11 @@ export default function PaybackAnalysisPage() {
                           align="right"
                           sx={{
                             fontWeight: 400,
-                            fontSize: { xs: "0.65rem", sm: "0.8rem" },
+                            fontSize: { xs: "0.65rem", sm: "0.78rem" },
+                            fontVariantNumeric: "tabular-nums",
                             color: d.text,
                             whiteSpace: "nowrap",
-                            px: { xs: 0.5, sm: 1 },
+                            px: { xs: 0.5, sm: 0.75 },
                             py: { xs: "9px", sm: "11px" },
                             borderLeft: `1px solid ${d.border}`,
                             ...(row.label === "BTC Price (USD)" && index === 0

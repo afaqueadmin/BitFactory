@@ -389,7 +389,7 @@ export default function TicketThreadView({
     borderRadius: "8px",
     minHeight: 40,
     bgcolor: d.action,
-    color: "#fff",
+    color: d.onAction,
     boxShadow: "none",
     "&:hover": { bgcolor: d.actionHover, boxShadow: "none" },
     "&.Mui-disabled": { bgcolor: d.border, color: d.muted },
@@ -668,7 +668,7 @@ export default function TicketThreadView({
                 sx={primaryBtnSx}
               >
                 {replying ? (
-                  <CircularProgress size={20} sx={{ color: "#fff" }} />
+                  <CircularProgress size={20} sx={{ color: d.onAction }} />
                 ) : (
                   "Send Reply"
                 )}

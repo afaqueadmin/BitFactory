@@ -41,9 +41,12 @@ function tones(d: DaylightPalette): Record<string, Tone> {
   };
 }
 
-export function buildDaylightMuiTheme(d: DaylightPalette, darkMode: boolean) {
+export function buildDaylightMuiTheme(
+  d: DaylightPalette,
+  darkMode: boolean,
+  fonts: { body: string; heading: string } = daylightFonts,
+) {
   const t = tones(d);
-  const fonts = daylightFonts;
   const chipColor = (key: string) => ({
     backgroundColor: t[key].bg,
     color: t[key].text,

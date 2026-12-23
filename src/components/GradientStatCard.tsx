@@ -32,6 +32,7 @@ import {
 import InsightsOutlinedIcon from "@mui/icons-material/InsightsOutlined";
 import StatCard, { type StatCardTone } from "@/components/daylight/StatCard";
 import { useDaylightScope } from "@/components/daylight/AdminPage";
+import { useDaylight } from "@/lib/daylight";
 
 // Warm (amber/orange/pink) and green gradients keep their hue family as a
 // Daylight tone; everything else (blues, purples) maps to sky.
@@ -66,7 +67,8 @@ export default function GradientStatCard({
   isLoading = false,
 }: GradientStatCardProps) {
   const theme = useTheme();
-  const daylight = useDaylightScope();
+  const { arctic } = useDaylight();
+  const daylight = useDaylightScope() || arctic;
 
   if (daylight) {
     return (

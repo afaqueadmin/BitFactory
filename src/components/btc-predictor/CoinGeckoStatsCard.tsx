@@ -232,7 +232,7 @@ export default function CoinGeckoStatsCard({
             sx={{ display: "flex", justifyContent: "space-between", mt: "4px" }}
           >
             <Typography
-              sx={{ color: "#257451", fontWeight: 700, fontSize: 11 }}
+              sx={{ color: d.success, fontWeight: 700, fontSize: 11 }}
             >
               {upVotes.toFixed(0)}% Bullish
             </Typography>

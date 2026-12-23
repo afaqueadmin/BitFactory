@@ -25,6 +25,7 @@ import CoinGeckoStatsCard from "@/components/btc-predictor/CoinGeckoStatsCard";
 import NewsFeed from "@/components/btc-predictor/NewsFeed";
 import PolymarketEmbed from "@/components/btc-predictor/PolymarketEmbed";
 import { SubaccountFilterProvider } from "@/lib/contexts/subaccountFilter-context";
+import ArcticScope from "@/components/premium/ArcticScope";
 import { HEADER_HEIGHT, MQ, RADIUS_CARD, useDaylight } from "@/lib/daylight";
 
 function SectionHeading({
@@ -78,6 +79,14 @@ function SectionHeading({
 }
 
 export default function BTCPricePredictorPage() {
+  return (
+    <ArcticScope>
+      <MarketSentiments />
+    </ArcticScope>
+  );
+}
+
+function MarketSentiments() {
   const { d, fonts } = useDaylight();
   const { insights, isLoading: insightsLoading } = useBtcMarketInsights();
   const { articles, isLoading: newsLoading, isError: newsError } = useBtcNews();
@@ -96,6 +105,7 @@ export default function BTCPricePredictorPage() {
         <AppBarComponent />
         <Box
           component="main"
+          className="bf-main"
           sx={{
             marginTop: `${HEADER_HEIGHT.desktop}px`,
             [MQ.mobile]: { marginTop: `${HEADER_HEIGHT.mobile}px` },

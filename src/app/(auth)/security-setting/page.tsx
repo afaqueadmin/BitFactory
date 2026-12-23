@@ -252,7 +252,7 @@ export default function SecuritySettingsPage() {
     fontWeight: 650,
     borderRadius: "8px",
     bgcolor: d.action,
-    color: "#fff",
+    color: d.onAction,
     boxShadow: "none",
     "&:hover": { bgcolor: d.actionHover, boxShadow: "none" },
     "&.Mui-disabled": { bgcolor: d.border, color: d.muted },
@@ -467,7 +467,7 @@ export default function SecuritySettingsPage() {
                     sx={primaryBtnSx}
                   >
                     {isPasswordChanging ? (
-                      <CircularProgress size={22} sx={{ color: "#fff" }} />
+                      <CircularProgress size={22} sx={{ color: d.onAction }} />
                     ) : (
                       "Save Password"
                     )}

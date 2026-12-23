@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -25,12 +24,8 @@ import PwaInstallPrompt, {
   PwaQuickInstallButton,
 } from "@/components/pwa/PwaInstallPrompt";
 import { PwaInstallProvider } from "@/components/pwa/PwaInstallContext";
-import {
-  RADIUS_CARD,
-  focusRing,
-  logoFilter,
-  useDaylight,
-} from "@/lib/daylight";
+import BrandLogo from "@/components/premium/BrandLogo";
+import { focusRing, useDaylight } from "@/lib/daylight";
 
 const PASSKEY_OFFER_FLAG = "bf_offer_passkey_setup";
 
@@ -40,7 +35,7 @@ function setPasskeyOfferFlag() {
 }
 
 export default function Login() {
-  const { d, darkMode, fonts } = useDaylight();
+  const { d, fonts } = useDaylight();
   const router = useRouter();
   const [formData, setFormData] = useState({
     email: "",
@@ -191,12 +186,7 @@ export default function Login() {
     <PwaInstallProvider>
       <Box
         sx={{
-          minHeight: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          p: 2,
-          bgcolor: d.canvas,
+          width: "100%",
           fontFamily: fonts.body,
         }}
       >
@@ -216,28 +206,16 @@ export default function Login() {
         ) : (
           <Box
             sx={{
-              p: 4,
               width: "100%",
               maxWidth: 400,
               display: "flex",
               flexDirection: "column",
-              alignItems: "center",
-              bgcolor: d.surface,
-              border: `1px solid ${d.border}`,
-              borderRadius: RADIUS_CARD,
-              boxShadow: d.shadow,
+              alignItems: "flex-start",
             }}
           >
             {/* Logo */}
-            <Box mb={1} sx={{ display: "flex", justifyContent: "center" }}>
-              <Image
-                src="/BitfactoryLogo.webp"
-                loading="eager"
-                alt="BitFactory Logo"
-                width={220}
-                height={110}
-                style={{ height: "auto", filter: logoFilter(darkMode) }}
-              />
+            <Box mb={4}>
+              <BrandLogo width={210} />
             </Box>
 
             <Typography

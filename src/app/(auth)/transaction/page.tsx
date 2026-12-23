@@ -857,7 +857,7 @@ export default function TransactionPage() {
                 },
                 "& .MuiPaginationItem-root.Mui-selected": {
                   bgcolor: d.action,
-                  color: "#fff",
+                  color: d.onAction,
                   "&:hover": { bgcolor: d.actionHover },
                 },
               }}

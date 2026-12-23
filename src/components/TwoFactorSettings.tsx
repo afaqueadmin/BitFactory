@@ -400,7 +400,7 @@ export default function TwoFactorSettings({
     borderRadius: "8px",
     minHeight: 40,
     bgcolor: d.action,
-    color: "#fff",
+    color: d.onAction,
     boxShadow: "none",
     "&:hover": { bgcolor: d.actionHover, boxShadow: "none" },
     "&.Mui-disabled": { bgcolor: d.border, color: d.muted },

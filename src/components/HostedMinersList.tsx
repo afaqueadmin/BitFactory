@@ -14,6 +14,7 @@ import {
   CircularProgress,
 } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import WaterDropOutlinedIcon from "@mui/icons-material/WaterDropOutlined";
 import { useQuery } from "@tanstack/react-query";
 import {
   normalizeLuxorWorker,
@@ -25,6 +26,7 @@ import HashrateHistoryChart from "./HashrateHistoryChart";
 import RequestFirmwareChangeModal from "./miners/RequestFirmwareChangeModal";
 import { useFirmwareChangeRequests } from "@/lib/hooks/useFirmwareChangeRequests";
 import { dedupeWorkers } from "@/lib/luxorWorkerDedupe";
+import FanRotor from "@/components/premium/FanRotor";
 import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
 import {
   formatWarrantyDate,
@@ -101,7 +103,7 @@ export default function HostedMinersList({
   daylight = false,
 }: HostedMinersListProps) {
   const theme = useTheme();
-  const { d, fonts } = useDaylight();
+  const { d, fonts, arctic } = useDaylight();
   // Pool history is an admin-only view; this component is also rendered on
   // the client's own /miners page without a customerId, so gate on that.
   const isAdminView = !!customerId;
@@ -758,7 +760,7 @@ export default function HostedMinersList({
                       : "rgba(0, 0, 0, 0.03)",
                 color: active
                   ? daylight
-                    ? "#fff"
+                    ? d.onAction
                     : theme.palette.primary.contrastText
                   : daylight
                     ? d.muted
@@ -857,6 +859,33 @@ export default function HostedMinersList({
                   },
                 }}
               >
+                {arctic && (
+                  <Box
+                    aria-hidden
+                    sx={{
+                      display: "grid",
+                      placeItems: "center",
+                      flexShrink: 0,
+                      width: { xs: 38, sm: 46 },
+                      height: { xs: 38, sm: 46 },
+                      p: "7px",
+                      mr: { xs: 0.5, sm: 1 },
+                      borderRadius: "13px",
+                      border: `1px solid ${miner.status === "Active" ? d.borderSky : d.border}`,
+                      bgcolor: miner.status === "Active" ? d.skySoft : d.canvas,
+                      color: miner.status === "Active" ? d.action : d.muted,
+                    }}
+                  >
+                    {/hydro/i.test(miner.model) ? (
+                      <WaterDropOutlinedIcon />
+                    ) : (
+                      <FanRotor
+                        spinning={miner.status === "Active"}
+                        speed={1.3}
+                      />
+                    )}
+                  </Box>
+                )}
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Box
                     sx={{

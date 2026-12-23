@@ -60,7 +60,7 @@ export default function MiningEarningsChart({
   daylight = false,
 }: MiningEarningsChartProps) {
   const theme = useTheme();
-  const { d, fonts } = useDaylight();
+  const { d, fonts, arctic } = useDaylight();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const isTablet = useMediaQuery(theme.breakpoints.down("md"));
   const [miningData, setMiningData] = useState<DailyPerformanceData[]>([]);
@@ -230,8 +230,16 @@ export default function MiningEarningsChart({
   const chartHeight = isMobile ? Math.max(260, height - 60) : height;
 
   // Bar fills: the original gradients, or flat Daylight colours.
-  const fillTotal = daylight ? d.brand : "url(#earningsGradient)";
-  const fillLuxor = daylight ? d.poolLuxor : "url(#luxorGradient)";
+  const fillTotal = arctic
+    ? "url(#arcticGradient)"
+    : daylight
+      ? d.brand
+      : "url(#earningsGradient)";
+  const fillLuxor = arctic
+    ? "url(#arcticGradient)"
+    : daylight
+      ? d.poolLuxor
+      : "url(#luxorGradient)";
   const fillBraiins = daylight ? d.poolBraiins : "url(#braiinsGradient)";
   const fillRebate = daylight ? d.danger : "url(#rebateGradient)";
   const axisTextColor = daylight ? d.muted : theme.palette.text.secondary;
@@ -490,6 +498,10 @@ export default function MiningEarningsChart({
               }}
             >
               <defs>
+                <linearGradient id="arcticGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={d.brand} />
+                  <stop offset="100%" stopColor="#0EA5E9" stopOpacity={0.35} />
+                </linearGradient>
                 <linearGradient
                   id="earningsGradient"
                   x1="0"

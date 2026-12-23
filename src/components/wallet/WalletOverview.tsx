@@ -130,8 +130,8 @@ function EarningsFigure({
   error?: string | null;
   hero?: boolean;
 }) {
-  const { d, darkMode, fonts } = useDaylight();
-  const divider = `1px solid ${darkMode ? d.borderSky : "#D7EAF3"}`;
+  const { d, darkMode, fonts, arctic } = useDaylight();
+  const divider = `1px solid ${arctic || darkMode ? d.borderSky : "#D7EAF3"}`;
 
   return (
     <Box
@@ -235,7 +235,7 @@ export default function WalletOverview({
   onReady,
   heading,
 }: WalletOverviewProps) {
-  const { d, darkMode, fonts } = useDaylight();
+  const { d, darkMode, fonts, arctic } = useDaylight();
   const [summary, setSummary] = useState<EarningsSummary | null>(null);
   const [revenue24h, setRevenue24h] = useState<Revenue24h | null>(null);
   const [walletSubaccounts, setWalletSubaccounts] = useState<
@@ -543,6 +543,11 @@ export default function WalletOverview({
             ? d.skySoft
             : "linear-gradient(110deg, #EDF8FF, #F0FAF6)",
           border: `1px solid ${darkMode ? d.borderSky : "#D7EAF3"}`,
+          ...(arctic && {
+            background: `radial-gradient(520px 260px at 0% 0%, ${d.skySoft}, transparent), ${d.surface}`,
+            borderColor: d.borderSky,
+            boxShadow: d.shadow,
+          }),
         }}
       >
         <EarningsFigure

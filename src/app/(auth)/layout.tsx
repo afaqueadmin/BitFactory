@@ -11,6 +11,7 @@ import SimulatedAccountBanner from "@/components/SimulatedAccountBanner";
 import { useAuth } from "@/lib/contexts/auth-context";
 import { SubaccountFilterProvider } from "@/lib/contexts/subaccountFilter-context";
 import { useTheme } from "@/app/theme-provider";
+import ArcticScope from "@/components/premium/ArcticScope";
 import { HEADER_HEIGHT, MQ, useDaylight } from "@/lib/daylight";
 
 export default function AuthLayout({
@@ -18,6 +19,14 @@ export default function AuthLayout({
 }: {
   children: React.ReactNode;
 }) {
+  return (
+    <ArcticScope>
+      <AuthShell>{children}</AuthShell>
+    </ArcticScope>
+  );
+}
+
+function AuthShell({ children }: { children: React.ReactNode }) {
   // This will throw if not within AuthProvider or ThemeProvider, which is what we want
   useAuth();
   useTheme();
@@ -63,6 +72,7 @@ export default function AuthLayout({
         <TwoFactorReminder />
         <Box
           component="main"
+          className="bf-main"
           sx={{
             flexGrow: 1,
             // Clear the fixed header: 76px top bar, 72px mobile top bar.

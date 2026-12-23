@@ -55,18 +55,19 @@ import { useRelationshipManager } from "@/lib/hooks/useRelationshipManager";
 import { useAuth } from "@/lib/contexts/auth-context";
 import { useSubaccountFilter } from "@/lib/contexts/subaccountFilter-context";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 
 import { useTheme } from "@/app/theme-provider";
 import { useQuery } from "@tanstack/react-query";
 import { useUser } from "@/lib/hooks/useUser";
 import { Invoice } from "@prisma/client";
+import BrandLogo from "@/components/premium/BrandLogo";
+import LinkPending from "@/components/premium/LinkPending";
+import SoundToggle from "@/components/premium/SoundToggle";
 import {
   HEADER_HEIGHT,
   MQ,
   focusRing,
-  logoFilter,
   sidebarWidthStyles,
   useDaylight,
 } from "@/lib/daylight";
@@ -334,20 +335,11 @@ export default function AppBarComponent() {
     },
   } as const;
 
-  /** Brand mark. The source image has generous transparent padding, so
-   *  "cover" crops it to sit snugly in the given box. */
-  const logo = (width: number, height: number) => (
-    <Box sx={{ position: "relative", width, height, flexShrink: 0 }}>
-      <Image
-        src="/BitfactoryLogo.webp"
-        alt="BitFactory Logo"
-        fill
-        priority
-        sizes={`${width}px`}
-        style={{ objectFit: "cover", filter: logoFilter(darkMode) }}
-      />
-    </Box>
-  );
+  /** See-through bars that blur the page behind them. */
+  const glass = {
+    backgroundColor: darkMode ? "rgba(11,16,22,.78)" : "rgba(248,251,253,.82)",
+    backdropFilter: "blur(18px) saturate(1.3)",
+  } as const;
 
   const navLabel = (text: string, first = false) => (
     <Box
@@ -385,6 +377,7 @@ export default function AppBarComponent() {
         key={link.href}
         component={Link}
         href={link.href}
+        prefetch // whole page in advance, so opening it is instant
         aria-current={active ? "page" : undefined}
         onClick={() => {
           trackTab(link.href, link.label);
@@ -399,14 +392,34 @@ export default function AppBarComponent() {
           px: "12px",
           my: "4px",
           lineHeight: 1.25,
-          borderRadius: "9px",
+          position: "relative",
+          borderRadius: "11px",
+          transition: "background-color .2s, color .2s",
           fontFamily: fonts.body,
           fontSize: 13,
           fontWeight: active ? 650 : 500,
           textAlign: "left",
           color: active ? d.action : d.muted,
           bgcolor: active ? d.skySoft : "transparent",
-          "&:hover": { bgcolor: active ? d.skySoft : d.hover },
+          "&:hover": {
+            bgcolor: active ? d.skySoft : d.hover,
+            color: active ? d.action : d.text,
+          },
+          // Lit marker on the current page
+          ...(active && {
+            boxShadow: `inset 0 0 0 1px ${d.borderSky}`,
+            "&::before": {
+              content: '""',
+              position: "absolute",
+              left: 0,
+              top: "24%",
+              bottom: "24%",
+              width: "3px",
+              borderRadius: "0 3px 3px 0",
+              bgcolor: d.action,
+              boxShadow: `0 0 12px ${d.action}`,
+            },
+          }),
           "&:focus-visible": focusRing(d.action),
           "& > svg": { fontSize: 20, flexShrink: 0 },
           ...(inSidebar && {
@@ -426,6 +439,7 @@ export default function AppBarComponent() {
           }),
         }}
       >
+        <LinkPending />
         {link.icon}
         <span className="nav-label">{link.label}</span>
         {link.href === "/invoices" && unpaidCount > 0 ? countChip() : null}
@@ -480,7 +494,8 @@ export default function AppBarComponent() {
           "&::-webkit-scrollbar": { display: "none" },
           p: "22px 12px 14px",
           [SHORT]: { pt: "16px", pb: "10px" },
-          bgcolor: d.surface,
+          ...glass,
+          backgroundImage: `radial-gradient(260px 200px at 0% 0%, ${d.skySoft}, transparent)`,
           borderRight: `1px solid ${d.border}`,
           zIndex: 1202,
           fontFamily: fonts.body,
@@ -492,22 +507,8 @@ export default function AppBarComponent() {
           aria-label="BitFactory dashboard"
           style={{ display: "block", padding: "0 4px" }}
         >
-          <Box
-            sx={{
-              position: "relative",
-              width: "100%",
-              maxWidth: 168,
-              aspectRatio: "168 / 52",
-            }}
-          >
-            <Image
-              src="/BitfactoryLogo.webp"
-              alt="BitFactory Logo"
-              fill
-              priority
-              sizes="168px"
-              style={{ objectFit: "cover", filter: logoFilter(darkMode) }}
-            />
+          <Box sx={{ py: "6px" }}>
+            <BrandLogo width={146} />
           </Box>
         </Link>
 
@@ -581,6 +582,7 @@ export default function AppBarComponent() {
             <ButtonBase
               component={Link}
               href="/support"
+              prefetch
               aria-current={isActive("/support") ? "page" : undefined}
               onClick={() => trackTab("/support", "Support")}
               sx={{
@@ -666,7 +668,7 @@ export default function AppBarComponent() {
           ...sidebarWidthStyles("left"),
           right: 0,
           width: "auto",
-          backgroundColor: d.surface,
+          ...glass,
           backgroundImage: "none",
           color: d.text,
           borderBottom: `1px solid ${d.border}`,
@@ -702,7 +704,7 @@ export default function AppBarComponent() {
               aria-label="BitFactory dashboard"
               style={{ display: "block" }}
             >
-              {logo(132, 40)}
+              <BrandLogo width={128} />
             </Link>
           </Box>
 
@@ -784,6 +786,8 @@ export default function AppBarComponent() {
               </Menu>
             </>
           )}
+
+          <SoundToggle sx={iconBtnSx} />
 
           {/* Dark Mode Toggle */}
           <IconButton
@@ -924,7 +928,7 @@ export default function AppBarComponent() {
             aria-label="BitFactory dashboard"
             style={{ display: "block" }}
           >
-            {logo(132, 40)}
+            <BrandLogo width={128} />
           </Link>
           <IconButton
             onClick={handleCloseMobileNav}
@@ -960,7 +964,7 @@ export default function AppBarComponent() {
           bottom: 0,
           height: `calc(${BOTTOM_NAV_HEIGHT}px + ${SAFE_BOTTOM})`,
           pb: SAFE_BOTTOM,
-          bgcolor: d.surface,
+          ...glass,
           borderTop: `1px solid ${d.border}`,
           // Above page content, below the drawer/menus (which sit at 1300+).
           zIndex: 1200,
@@ -975,6 +979,7 @@ export default function AppBarComponent() {
               key={tab.href}
               component={Link}
               href={tab.href}
+              prefetch
               aria-current={active ? "page" : undefined}
               onClick={() => trackTab(tab.href, tab.label)}
               sx={{
@@ -993,6 +998,7 @@ export default function AppBarComponent() {
                 },
               }}
             >
+              <LinkPending />
               <Box sx={{ position: "relative", display: "flex" }}>
                 {tab.icon}
                 {tab.href === "/invoices" && unpaidCount > 0 && (

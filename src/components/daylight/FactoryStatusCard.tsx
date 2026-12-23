@@ -21,6 +21,7 @@ import {
 import RefreshIcon from "@mui/icons-material/Refresh";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import Link from "next/link";
+import FanRotor from "@/components/premium/FanRotor";
 import { RADIUS_CARD, focusRing, useDaylight } from "@/lib/daylight";
 
 export interface FactoryStatusCardProps {
@@ -47,7 +48,7 @@ export default function FactoryStatusCard({
   totalMinerCount,
   poolBreakdown,
 }: FactoryStatusCardProps) {
-  const { d, fonts } = useDaylight();
+  const { d, fonts, arctic } = useDaylight();
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const handleRefresh = async () => {
@@ -226,8 +227,8 @@ export default function FactoryStatusCard({
                   display: "grid",
                   placeItems: "center",
                   flexShrink: 0,
-                  width: 88,
-                  height: 88,
+                  width: arctic ? 116 : 88,
+                  height: arctic ? 116 : 88,
                   borderRadius: "50%",
                   background:
                     total > 0
@@ -242,6 +243,19 @@ export default function FactoryStatusCard({
                   },
                 }}
               >
+                {arctic && (
+                  <Box
+                    aria-hidden
+                    sx={{
+                      position: "absolute",
+                      inset: "14px",
+                      color: d.action,
+                      opacity: 0.2,
+                    }}
+                  >
+                    <FanRotor spinning={runningCount > 0} speed={2.4} />
+                  </Box>
+                )}
                 <Box
                   sx={{
                     position: "relative",
@@ -257,7 +271,7 @@ export default function FactoryStatusCard({
                       display: "block",
                       fontFamily: fonts.heading,
                       fontWeight: 750,
-                      fontSize: 20,
+                      fontSize: arctic ? 24 : 20,
                       color: d.text,
                     }}
                   >

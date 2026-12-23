@@ -103,7 +103,7 @@ export default function TwoFactorEnrollment({
     textTransform: "none",
     fontWeight: 650,
     fontFamily: fonts.body,
-    color: "#fff",
+    color: d.onAction,
     bgcolor: d.action,
     boxShadow: "none",
     "&:hover": { bgcolor: d.actionHover, boxShadow: "none" },

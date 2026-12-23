@@ -140,7 +140,7 @@ export default function SimulationRequestCard() {
             textTransform: "none",
             fontWeight: 650,
             fontFamily: fonts.body,
-            color: "#fff",
+            color: d.onAction,
             bgcolor: d.action,
             boxShadow: "none",
             "&:hover": { bgcolor: d.actionHover, boxShadow: "none" },
@@ -148,7 +148,7 @@ export default function SimulationRequestCard() {
           }}
         >
           {sending ? (
-            <CircularProgress size={18} sx={{ color: "#fff" }} />
+            <CircularProgress size={18} sx={{ color: d.onAction }} />
           ) : (
             "Request Simulated Account"
           )}

@@ -85,10 +85,10 @@ import {
  * a horizontal-only dashed grid (#383A42, "4 2"). Its accent is yellow
  * (#f0bb31); ours is the pool's own colour instead.
  */
-const LUXOR_COLOR = "#1565C0";
+const BASE_LUXOR_COLOR = "#1565C0";
 const BRAIINS_COLOR = "#FFA500";
-const EFFICIENCY_COLOR = "#f03131"; // Luxor's exact efficiency red
-const UPTIME_COLOR = "#9c27b0"; // matches the wallet Revenue (24 Hours) card
+const BASE_EFFICIENCY_COLOR = "#f03131"; // Luxor's exact efficiency red
+const BASE_UPTIME_COLOR = "#9c27b0"; // matches the wallet Revenue (24 Hours) card
 const GRID_DARK = "#383A42"; // Luxor's exact grid colour
 const GRID_LIGHT = "#E0E2E7";
 
@@ -163,7 +163,11 @@ export default function HashrateHistoryChart({
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const isDark = theme.palette.mode === "dark";
-  const { d, fonts } = useDaylight();
+  const { d, fonts, arctic, darkMode } = useDaylight();
+  const glow = arctic && darkMode;
+  const LUXOR_COLOR = glow ? "#38BDF8" : BASE_LUXOR_COLOR;
+  const EFFICIENCY_COLOR = glow ? "#FF6B6B" : BASE_EFFICIENCY_COLOR;
+  const UPTIME_COLOR = glow ? "#D084F0" : BASE_UPTIME_COLOR;
 
   const [period, setPeriod] = useState<Period | null>("1W");
   const [offset, setOffset] = useState(0);

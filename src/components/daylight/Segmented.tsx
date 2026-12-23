@@ -25,7 +25,7 @@ export default function Segmented<T extends string>({
   options: SegmentedOption<T>[];
   ariaLabel: string;
 }) {
-  const { d, fonts } = useDaylight();
+  const { d, fonts, arctic } = useDaylight();
 
   return (
     <Box
@@ -41,6 +41,7 @@ export default function Segmented<T extends string>({
         border: `1px solid ${d.border}`,
         borderRadius: "8px",
         bgcolor: d.canvas,
+        ...(arctic && { borderRadius: "11px" }),
       }}
     >
       {options.map((o) => {
@@ -68,6 +69,13 @@ export default function Segmented<T extends string>({
               "&:hover": { color: d.action },
               "&:focus-visible": focusRing(d.action),
               [MQ.mobile]: { minHeight: 44, px: "14px" },
+              ...(arctic && {
+                borderRadius: "8px",
+                fontSize: 12.5,
+                transition: "background-color .2s, color .2s",
+                bgcolor: selected ? d.skySoft : "transparent",
+                boxShadow: selected ? `inset 0 0 0 1px ${d.borderSky}` : "none",
+              }),
             }}
           >
             {o.label}
