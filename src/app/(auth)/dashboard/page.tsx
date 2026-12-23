@@ -29,6 +29,7 @@ import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalance
 import PaidOutlinedIcon from "@mui/icons-material/PaidOutlined";
 import HourglassBottomOutlinedIcon from "@mui/icons-material/HourglassBottomOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
+import MemoryOutlinedIcon from "@mui/icons-material/MemoryOutlined";
 import DashboardHeader from "@/components/DashboardHeader";
 import SimulationRequestCard from "@/components/daylight/SimulationRequestCard";
 import FactoryStatusCard from "@/components/daylight/FactoryStatusCard";
@@ -434,6 +435,16 @@ export default function DashboardPage() {
 
   const statsLoading = balanceLoading || dailyCostLoading;
 
+  // Display only: how urgently the top cards should draw the eye.
+  const daysTone =
+    typeof daysLeft !== "number" || daysLeft > 14
+      ? "mint"
+      : daysLeft > 7
+        ? "amber"
+        : "danger";
+  const totalWorkers =
+    workersStats.activeWorkers + workersStats.inactiveWorkers;
+
   return (
     <Box
       sx={{
@@ -449,6 +460,101 @@ export default function DashboardPage() {
       {/* Potential Customers only: request a simulated account. */}
       <SimulationRequestCard />
 
+      {/* What the customer checks first: workers, balance, days left, then
+          costs. */}
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: {
+            xs: "repeat(2, minmax(0, 1fr))",
+            sm: "repeat(3, minmax(0, 1fr))",
+            lg: "repeat(5, minmax(0, 1fr))",
+          },
+          gap: { xs: "10px", sm: "16px" },
+          mb: { xs: "14px", sm: "18px" },
+        }}
+      >
+        <Box sx={{ gridColumn: { xs: "1 / -1", sm: "auto" } }}>
+          <StatCard
+            title="Workers running"
+            value={
+              workersError
+                ? "-"
+                : `${workersStats.activeWorkers} / ${totalWorkers}`
+            }
+            caption={
+              workersError
+                ? "Could not load workers"
+                : totalWorkers === 0
+                  ? "No workers yet"
+                  : workersStats.inactiveWorkers > 0
+                    ? `${workersStats.inactiveWorkers} inactive`
+                    : "All running"
+            }
+            tone={
+              workersError
+                ? "amber"
+                : workersStats.inactiveWorkers > 0
+                  ? "danger"
+                  : "mint"
+            }
+            valueColor={
+              !workersError && workersStats.inactiveWorkers > 0
+                ? d.danger
+                : undefined
+            }
+            icon={<MemoryOutlinedIcon />}
+            isLoading={workersLoading}
+          />
+        </Box>
+        <StatCard
+          title="Balance"
+          value={formatValue(balance, "currency")}
+          caption="Available balance"
+          tone="sky"
+          icon={<AccountBalanceWalletOutlinedIcon />}
+          isLoading={balanceLoading}
+        />
+        <StatCard
+          title="Estimated mining days left"
+          value={daysLeft}
+          unit={daysLeft === 1 ? "day" : "days"}
+          caption={
+            daysTone === "danger"
+              ? "Low balance. Please top up soon"
+              : daysTone === "amber"
+                ? "Balance is getting low"
+                : "At your current daily cost"
+          }
+          tone={statsLoading ? "mint" : daysTone}
+          valueColor={
+            daysTone === "danger"
+              ? d.danger
+              : daysTone === "amber"
+                ? d.warning
+                : undefined
+          }
+          icon={<HourglassBottomOutlinedIcon />}
+          isLoading={statsLoading}
+        />
+        <StatCard
+          title="Daily cost"
+          value={formatValue(dailyCost, "currency")}
+          caption="Charged per day"
+          tone="amber"
+          icon={<PaidOutlinedIcon />}
+          isLoading={dailyCostLoading}
+        />
+        <StatCard
+          title="Estimated monthly cost"
+          value={formatValue(estimatedMonthlyCost, "currency")}
+          caption={`Based on ${getDaysInCurrentMonth()} days this month`}
+          tone="amber"
+          icon={<CalendarMonthOutlinedIcon />}
+          isLoading={dailyCostLoading}
+        />
+      </Box>
+
       {/* Total Earning hero: lifetime revenue beside the machine that earns it.
           Its fans turn only while workers are running. Dark in both themes,
           like the product photo. */}
@@ -459,9 +565,9 @@ export default function DashboardPage() {
           overflow: "hidden",
           display: "flex",
           alignItems: { xs: "flex-end", sm: "center" },
-          minHeight: { xs: 330, sm: 300, lg: 340 },
-          p: { xs: "22px 20px", sm: "32px 38px" },
-          mb: { xs: "14px", sm: "18px" },
+          minHeight: { xs: 250, sm: 180, lg: 200 },
+          p: { xs: "18px 20px", sm: "22px 30px" },
+          mb: { xs: "18px", sm: "22px" },
           borderRadius: "22px",
           color: "#EEF6FC",
           background:
@@ -518,7 +624,7 @@ export default function DashboardPage() {
                 sx={{
                   fontFamily: fonts.heading,
                   fontWeight: 600,
-                  fontSize: { xs: 42, sm: 54, lg: 66 },
+                  fontSize: { xs: 34, sm: 40, lg: 46 },
                   lineHeight: 1.1,
                   letterSpacing: "-.04em",
                   mt: "6px",
@@ -527,7 +633,7 @@ export default function DashboardPage() {
               >
                 {formatValue(totalEarningsUsd, "currency")}
               </Typography>
-              <Typography sx={{ fontSize: 13, color: "#A9BCCB", mt: "12px" }}>
+              <Typography sx={{ fontSize: 13, color: "#A9BCCB", mt: "8px" }}>
                 <Box
                   component="span"
                   sx={{
@@ -544,51 +650,6 @@ export default function DashboardPage() {
             </>
           )}
         </Box>
-      </Box>
-
-      {/* KPI cards - 4 columns, 2 below 960px */}
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-          [MQ.stack]: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
-          gap: { xs: "10px", sm: "16px" },
-          mb: { xs: "18px", sm: "22px" },
-        }}
-      >
-        <StatCard
-          title="Balance"
-          value={formatValue(balance, "currency")}
-          caption="Available balance"
-          tone="sky"
-          icon={<AccountBalanceWalletOutlinedIcon />}
-          isLoading={balanceLoading}
-        />
-        <StatCard
-          title="Daily cost"
-          value={formatValue(dailyCost, "currency")}
-          caption="Charged per day"
-          tone="amber"
-          icon={<PaidOutlinedIcon />}
-          isLoading={dailyCostLoading}
-        />
-        <StatCard
-          title="Estimated mining days left"
-          value={daysLeft}
-          unit={daysLeft === 1 ? "day" : "days"}
-          caption="At your current daily cost"
-          tone="mint"
-          icon={<HourglassBottomOutlinedIcon />}
-          isLoading={statsLoading}
-        />
-        <StatCard
-          title="Estimated monthly cost"
-          value={formatValue(estimatedMonthlyCost, "currency")}
-          caption={`Based on ${getDaysInCurrentMonth()} days this month`}
-          tone="amber"
-          icon={<CalendarMonthOutlinedIcon />}
-          isLoading={dailyCostLoading}
-        />
       </Box>
 
       {/* Main grid: Mining Performance + Factory Status */}
