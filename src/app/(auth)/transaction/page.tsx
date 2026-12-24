@@ -41,6 +41,7 @@ import StatCard from "@/components/daylight/StatCard";
 import Segmented, { SegmentedOption } from "@/components/daylight/Segmented";
 import PillTab from "@/components/daylight/PillTab";
 import { MQ, RADIUS_CARD, useDaylight } from "@/lib/daylight";
+import UpdatedAgo from "@/components/daylight/UpdatedAgo";
 
 interface Transaction {
   pool: "Luxor" | "Braiins";
@@ -135,6 +136,7 @@ export default function TransactionPage() {
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
   const [isExporting, setIsExporting] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
 
   const [data, setData] = useState<TransactionResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -181,6 +183,7 @@ export default function TransactionPage() {
 
       const txData: TransactionResponse = await response.json();
       setData(txData);
+      setUpdatedAt(Date.now());
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Unknown error";
       console.error("[Transaction Page] Error fetching transactions:", err);
@@ -411,6 +414,7 @@ export default function TransactionPage() {
           >
             Every credit and debit recorded across your pools.
           </Typography>
+          <UpdatedAgo at={updatedAt} />
         </Box>
 
         <Segmented

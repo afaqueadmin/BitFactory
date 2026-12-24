@@ -32,6 +32,7 @@ import { formatHashrate } from "@/lib/workerNormalization";
 import { formatValue } from "@/lib/helpers/formatValue";
 import { useSubaccountFilter } from "@/lib/contexts/subaccountFilter-context";
 import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
+import UpdatedAgo from "@/components/daylight/UpdatedAgo";
 
 interface MinersSummary {
   totalHashrate: number;
@@ -107,8 +108,9 @@ export default function Miners() {
 
   // Fetch miners summary using TanStack Query
   const {
-    data: minersSummary = { data: EMPTY_SUMMARY },
+    data: minersSummary = { data: EMPTY_SUMMARY, failed: true },
     isLoading: summaryLoading,
+    dataUpdatedAt: summaryAt,
   } = useQuery({
     queryKey: ["miners-summary", subaccountsParam],
     queryFn: async () => {
@@ -124,7 +126,7 @@ export default function Miners() {
 
       if (!response.ok) {
         console.error("Failed to fetch miners summary");
-        return { data: EMPTY_SUMMARY };
+        return { data: EMPTY_SUMMARY, failed: true };
       }
 
       const result = await response.json();
@@ -212,6 +214,7 @@ export default function Miners() {
           >
             Live performance and fleet health across your pools.
           </Typography>
+          <UpdatedAgo at={minersSummary.failed ? null : summaryAt} />
         </Box>
 
         {hasMultiplePools && (

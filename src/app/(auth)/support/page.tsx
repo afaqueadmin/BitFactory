@@ -19,12 +19,20 @@ import { useTickets } from "@/lib/hooks/useTickets";
 import { useUser } from "@/lib/hooks/useUser";
 import { isCustomerRole } from "@/lib/customerRoles";
 import TicketListTable from "@/components/tickets/TicketListTable";
+import TicketOverview from "@/components/daylight/TicketOverview";
+import { useQueryClient } from "@tanstack/react-query";
 import CreateTicketModal from "@/components/tickets/CreateTicketModal";
 import RelationshipManagerCard from "@/components/daylight/RelationshipManagerCard";
 import { useDaylight } from "@/lib/daylight";
+import UpdatedAgo from "@/components/daylight/UpdatedAgo";
 
 export default function SupportPage() {
   const { tickets, loading, error } = useTickets();
+  // Read from the query useTickets() runs (no filters).
+  const updatedAt = useQueryClient().getQueryState([
+    "tickets",
+    undefined,
+  ])?.dataUpdatedAt;
   const { user } = useUser();
   const [createOpen, setCreateOpen] = useState(false);
   const { d, fonts } = useDaylight();
@@ -67,6 +75,7 @@ export default function SupportPage() {
           >
             Raise a ticket or track your existing requests.
           </Typography>
+          <UpdatedAgo at={updatedAt} />
         </Box>
 
         <Button
@@ -93,6 +102,8 @@ export default function SupportPage() {
       </Box>
 
       <RelationshipManagerCard />
+
+      <TicketOverview tickets={tickets} loading={loading} failed={!!error} />
 
       <TicketListTable
         tickets={tickets}

@@ -40,8 +40,21 @@ import { useRouter } from "next/navigation";
 import { calculateDaysUntilDue } from "@/lib/mocks/invoiceMocks";
 import DownloadOutlinedIcon from "@mui/icons-material/DownloadOutlined";
 import { useState } from "react";
+import StatCard from "@/components/daylight/StatCard";
+import PillTab from "@/components/daylight/PillTab";
+import {
+  InvoiceFilter,
+  matchesFilter,
+  summarizeInvoices,
+} from "@/components/daylight/invoiceSummary";
+import { formatValue } from "@/lib/helpers/formatValue";
+import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
+import TaskAltOutlinedIcon from "@mui/icons-material/TaskAltOutlined";
+import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
 import { useMemos } from "@/lib/hooks/admin/useMemos";
 import { RADIUS_CARD, useDaylight, DaylightPalette } from "@/lib/daylight";
+import UpdatedAgo from "@/components/daylight/UpdatedAgo";
 
 interface InvoicesResponse {
   pagination: {
@@ -52,6 +65,13 @@ interface InvoicesResponse {
   };
   invoices: Invoice[];
 }
+
+const FILTERS: { id: InvoiceFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "open", label: "Open" },
+  { id: "overdue", label: "Only overdue" },
+  { id: "paid", label: "Paid" },
+];
 
 /** Daylight soft-tone pill for an invoice status. */
 function invoiceStatusTone(d: DaylightPalette, status: InvoiceStatus) {
@@ -77,12 +97,14 @@ export default function InvoicesPage() {
   const [statementDownloading, setStatementDownloading] = useState(false);
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [filter, setFilter] = useState<InvoiceFilter>("all");
 
   // Fetch invoices using TanStack Query
   const {
     data: invoicesResponse,
-    isLoading: invoicesLoading,
-    error: invoicesError,
+    isLoading: pageLoading,
+    error: pageError,
+    dataUpdatedAt,
   } = useQuery<InvoicesResponse>({
     queryKey: ["invoices", user?.id, page, rowsPerPage],
     queryFn: async () => {
@@ -99,6 +121,43 @@ export default function InvoicesPage() {
     },
     enabled: !!user?.id,
   });
+
+  // Every invoice of this customer, for the totals and the filters: one page
+  // of the table is not enough to add them up.
+  const {
+    data: allResponse,
+    isLoading: allLoading,
+    error: allError,
+  } = useQuery<InvoicesResponse>({
+    queryKey: ["invoices-all", user?.id],
+    queryFn: async () => {
+      const response = await fetch(
+        `/api/accounting/invoices?customerId=${user!.id}&sortBy=issuedDate&sortDirection=desc&limit=10000`,
+      );
+      if (!response.ok) {
+        throw new Error("Failed to fetch invoices");
+      }
+      return response.json();
+    },
+    enabled: !!user?.id,
+  });
+  const summary = allResponse
+    ? summarizeInvoices(allResponse.invoices)
+    : undefined;
+
+  // "All" keeps the server's pages; a filter pages through the full list.
+  const filtering = filter !== "all";
+  const filtered = filtering
+    ? (allResponse?.invoices ?? []).filter((i) => matchesFilter(i, filter))
+    : [];
+  const rows = filtering
+    ? filtered.slice(page * rowsPerPage, (page + 1) * rowsPerPage)
+    : (invoicesResponse?.invoices ?? []);
+  const rowCount = filtering
+    ? filtered.length
+    : (invoicesResponse?.pagination.total ?? 0);
+  const invoicesLoading = filtering ? allLoading : pageLoading;
+  const invoicesError = filtering ? allError : pageError;
 
   const handleChangePage = (_event: unknown, newPage: number) => {
     setPage(newPage);
@@ -231,6 +290,7 @@ export default function InvoicesPage() {
           >
             View and manage your invoices.
           </Typography>
+          <UpdatedAgo at={dataUpdatedAt} />
         </Box>
 
         <Button
@@ -259,6 +319,68 @@ export default function InvoicesPage() {
         >
           {statementDownloading ? "Downloading..." : "Download Statement"}
         </Button>
+      </Box>
+
+      {/* Totals over all invoices */}
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: {
+            xs: "repeat(2, minmax(0, 1fr))",
+            lg: "repeat(4, minmax(0, 1fr))",
+          },
+          gap: { xs: "10px", sm: "16px" },
+          mb: { xs: "14px", sm: "18px" },
+        }}
+      >
+        <StatCard
+          title="Open amount"
+          value={summary ? formatValue(summary.openAmount, "currency") : "—"}
+          caption={summary ? `Unpaid invoices: ${summary.openCount}` : ""}
+          tone="sky"
+          icon={<AccountBalanceWalletOutlinedIcon />}
+          isLoading={allLoading}
+        />
+        <StatCard
+          title="Overdue"
+          value={summary ? summary.overdueCount : "—"}
+          tone={summary?.overdueCount ? "danger" : "mint"}
+          icon={<ErrorOutlineIcon />}
+          isLoading={allLoading}
+        />
+        <StatCard
+          title="Paid"
+          value={summary ? summary.paidCount : "—"}
+          tone="mint"
+          icon={<TaskAltOutlinedIcon />}
+          isLoading={allLoading}
+        />
+        <StatCard
+          title="Invoices"
+          value={allResponse ? allResponse.invoices.length : "—"}
+          tone="sky"
+          icon={<ReceiptLongOutlinedIcon />}
+          isLoading={allLoading}
+        />
+      </Box>
+
+      <Box
+        role="group"
+        aria-label="Filter invoices"
+        sx={{ display: "flex", flexWrap: "wrap", gap: "6px", mb: "12px" }}
+      >
+        {FILTERS.map((option) => (
+          <PillTab
+            key={option.id}
+            active={filter === option.id}
+            onClick={() => {
+              setFilter(option.id);
+              setPage(0);
+            }}
+          >
+            {option.label}
+          </PillTab>
+        ))}
       </Box>
 
       {/* Invoices table */}
@@ -312,9 +434,8 @@ export default function InvoicesPage() {
                     </Typography>
                   </TableCell>
                 </TableRow>
-              ) : invoicesResponse?.invoices &&
-                invoicesResponse.invoices.length > 0 ? (
-                invoicesResponse.invoices.map((invoice) => {
+              ) : rows.length > 0 ? (
+                rows.map((invoice) => {
                   const daysUntilDue = calculateDaysUntilDue(
                     new Date(invoice.dueDate),
                   );
@@ -539,7 +660,7 @@ export default function InvoicesPage() {
         </TableContainer>
         <TablePagination
           component="div"
-          count={invoicesResponse?.pagination.total ?? 0}
+          count={rowCount}
           page={page}
           onPageChange={handleChangePage}
           rowsPerPage={rowsPerPage}

@@ -101,7 +101,7 @@ function MarketSentiments() {
 
   return (
     <SubaccountFilterProvider>
-      <Box sx={{ minHeight: "100vh", bgcolor: d.canvas }}>
+      <Box sx={{ minHeight: "100vh" }}>
         <AppBarComponent />
         <Box
           component="main"
@@ -122,6 +122,7 @@ function MarketSentiments() {
           >
             {/* Page heading */}
             <Box sx={{ mb: { xs: "20px", md: "26px" } }}>
+              <p className="bf-eyebrow">Market</p>
               <Typography
                 component="h1"
                 sx={{
@@ -154,7 +155,10 @@ function MarketSentiments() {
             <Box
               sx={{
                 display: "grid",
-                gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
+                gridTemplateColumns: {
+                  xs: "minmax(0, 1fr)",
+                  md: "repeat(2, minmax(0, 1fr))",
+                },
                 gap: { xs: "16px", md: "20px" },
                 mb: { xs: "16px", md: "20px" },
               }}
@@ -188,7 +192,10 @@ function MarketSentiments() {
             <Box
               sx={{
                 display: "grid",
-                gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
+                gridTemplateColumns: {
+                  xs: "minmax(0, 1fr)",
+                  md: "repeat(2, minmax(0, 1fr))",
+                },
                 gap: { xs: "16px", md: "20px" },
                 mb: { xs: "16px", md: "20px" },
               }}

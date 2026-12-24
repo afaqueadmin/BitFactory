@@ -85,11 +85,8 @@ export default function CoinGeckoStatsCard({
         sx={{
           display: "flex",
           gap: "6px",
-          overflowX: "auto",
-          pb: "4px",
+          flexWrap: "wrap",
           mb: "16px",
-          scrollbarWidth: "none",
-          "&::-webkit-scrollbar": { display: "none" },
         }}
       >
         <ChangeChip

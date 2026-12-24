@@ -28,6 +28,7 @@ import GuildRewardWalletCard from "@/components/wallet/GuildRewardWalletCard";
 import { isGuildRole } from "@/lib/customerRoles";
 import Segmented, { SegmentedOption } from "@/components/daylight/Segmented";
 import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
+import UpdatedAgo from "@/components/daylight/UpdatedAgo";
 
 interface PoolBreakdown {
   totalEarnings: number;
@@ -237,6 +238,7 @@ export default function WalletOverview({
 }: WalletOverviewProps) {
   const { d, darkMode, fonts, arctic } = useDaylight();
   const [summary, setSummary] = useState<EarningsSummary | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [revenue24h, setRevenue24h] = useState<Revenue24h | null>(null);
   const [walletSubaccounts, setWalletSubaccounts] = useState<
     LuxorPaymentSettings[]
@@ -279,6 +281,7 @@ export default function WalletOverview({
 
         const data: EarningsSummary = await response.json();
         setSummary(data);
+        setUpdatedAt(Date.now());
         setActivePoolNames(data.activePoolNames || []);
       } catch (error) {
         const errorMessage =
@@ -485,6 +488,7 @@ export default function WalletOverview({
             >
               Overview of your mining earnings, payouts, and financial records.
             </Typography>
+            <UpdatedAgo at={updatedAt} />
           </Box>
         )}
 

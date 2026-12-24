@@ -246,3 +246,38 @@ a:has(> .bf-pending) {
     display: none;
   }
 }
+
+/* Page headings: large and light, with a small label above */
+.bf-scope main h1 {
+  font-size: clamp(30px, 4vw, 46px) !important;
+  font-weight: 560 !important;
+  letter-spacing: -0.03em !important;
+  line-height: 1.15 !important;
+}
+.bf-eyebrow {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--bf-text-2);
+}
+
+/* Soft, rounded cards with a little light from the corner */
+.bf-scope .bf-card {
+  border-radius: 22px;
+  background-image: linear-gradient(
+    180deg,
+    rgba(125, 190, 255, 0.055),
+    transparent 46%
+  );
+}
+.bf-scope .bf-card-glow {
+  background-image:
+    radial-gradient(
+      520px 320px at 100% 0%,
+      rgba(56, 189, 248, 0.2),
+      transparent 70%
+    ),
+    linear-gradient(180deg, rgba(125, 190, 255, 0.055), transparent 46%);
+}

@@ -71,7 +71,9 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const cookieStore = await cookies();
-  const initialDarkMode = cookieStore.get("darkMode")?.value === "true";
+  const savedDarkMode = cookieStore.get("darkMode")?.value;
+  const initialDarkMode =
+    savedDarkMode === undefined ? undefined : savedDarkMode === "true";
 
   return (
     <html

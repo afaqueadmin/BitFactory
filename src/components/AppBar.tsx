@@ -47,7 +47,8 @@ import SavingsOutlinedIcon from "@mui/icons-material/SavingsOutlined";
 import BuildOutlinedIcon from "@mui/icons-material/BuildOutlined";
 import SupportAgentOutlinedIcon from "@mui/icons-material/SupportAgentOutlined";
 import HelpOutlineRoundedIcon from "@mui/icons-material/HelpOutlineRounded";
-import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
+import ManageAccountsOutlinedIcon from "@mui/icons-material/ManageAccountsOutlined";
+import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import { isGuildRole, isReadOnlyRole } from "@/lib/customerRoles";
 import RelationshipManagerCard from "@/components/daylight/RelationshipManagerCard";
@@ -155,7 +156,51 @@ const guildLink: NavLink = {
   icon: <GroupsOutlinedIcon />,
 };
 
-const allLinks = [...mainLinks, guildLink, ...toolLinks];
+const supportLink: NavLink = {
+  href: "/support",
+  label: "Support",
+  icon: <SupportAgentOutlinedIcon />,
+};
+
+const accountLinks: NavLink[] = [
+  {
+    href: "/account-settings",
+    label: "Account Settings",
+    icon: <ManageAccountsOutlinedIcon />,
+  },
+  {
+    href: "/security-setting",
+    label: "Security Settings",
+    icon: <ShieldOutlinedIcon />,
+  },
+];
+
+const byHref = (hrefs: string[]) =>
+  hrefs.map((h) => [...mainLinks, ...toolLinks].find((l) => l.href === h)!);
+
+const hostingLinks = byHref([
+  "/miners",
+  "/wallet",
+  "/transaction",
+  "/invoices",
+  "/repair-charges",
+]);
+const marketLinks = byHref([
+  "/btc-price-history",
+  "/btc-price-predictor",
+  "/btc-price-forecast",
+  "/hashprice-history",
+  "/payback-analysis",
+]);
+const faqLinks = byHref(["/faq"]);
+
+const allLinks = [
+  ...mainLinks,
+  guildLink,
+  ...toolLinks,
+  supportLink,
+  ...accountLinks,
+];
 
 // Primary destinations for the mobile bottom navigation; everything else is
 // reachable through the "Menu" tab, which opens the full drawer.
@@ -272,9 +317,9 @@ export default function AppBarComponent() {
     allLinks.find((l) => isActive(l.href))?.label ?? "Dashboard";
 
   const initials = getInitials(user?.name);
-  const menuLinks = isGuildRole(user?.role)
-    ? [...mainLinks, guildLink]
-    : mainLinks;
+  const fleetLinks = isGuildRole(user?.role)
+    ? [...hostingLinks, guildLink]
+    : hostingLinks;
   // Guildmembers are view-only: no support tickets.
   const canUseSupport = !isReadOnlyRole(user?.role);
 
@@ -425,15 +470,8 @@ export default function AppBarComponent() {
           ...(inSidebar && {
             gap: "10px",
             px: "10px",
-            // Keep every label on one line in the full-width sidebar; the
-            // narrower sidebars on smaller screens fall back to wrapping.
-            "& > .nav-label": {
-              minWidth: 0,
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-            },
-            [MQ.compact]: { "& > .nav-label": { whiteSpace: "normal" } },
+            // Long labels wrap rather than being cut off.
+            "& > .nav-label": { minWidth: 0 },
             [SHORT]: { minHeight: 34, my: "3px" },
             [VERY_SHORT]: { minHeight: 30, my: "2px", fontSize: 12.5 },
           }),
@@ -452,10 +490,17 @@ export default function AppBarComponent() {
     onNavigate?: () => void;
   }) => (
     <>
-      {navLabel("Menu", true)}
-      {menuLinks.map((l) => navItem(l, opts))}
+      {navItem(mainLinks[0], opts)}
+      {navLabel("Hosting")}
+      {fleetLinks.map((l) => navItem(l, opts))}
       {navLabel("Market & tools")}
-      {toolLinks.map((l) => navItem(l, opts))}
+      {marketLinks.map((l) => navItem(l, opts))}
+      {navLabel("Support")}
+      {(canUseSupport ? [supportLink, ...faqLinks] : faqLinks).map((l) =>
+        navItem(l, opts),
+      )}
+      {navLabel("Account")}
+      {accountLinks.map((l) => navItem(l, opts))}
     </>
   );
 
@@ -571,88 +616,24 @@ export default function AppBarComponent() {
           </Box>
         </Box>
 
-        <Box component="nav" aria-label="Primary" sx={{ flexShrink: 0 }}>
+        <Box
+          component="nav"
+          aria-label="Primary"
+          // The links scroll on short screens; the manager card stays put.
+          sx={{
+            flex: "1 1 auto",
+            minHeight: 120,
+            overflowY: "auto",
+            scrollbarWidth: "thin",
+            scrollbarColor: `${d.border} transparent`,
+          }}
+        >
           {navGroups()}
         </Box>
 
         {/* RM card + support button + footer */}
         <Box sx={{ mt: "auto", pt: "14px", [SHORT]: { pt: "10px" } }}>
           <RelationshipManagerCard compact />
-          {canUseSupport && (
-            <ButtonBase
-              component={Link}
-              href="/support"
-              prefetch
-              aria-current={isActive("/support") ? "page" : undefined}
-              onClick={() => trackTab("/support", "Support")}
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                width: "calc(100% - 8px)",
-                minHeight: 44,
-                m: "0 4px 12px",
-                pl: "8px",
-                pr: "10px",
-                py: "6px",
-                [SHORT]: { mb: "8px", minHeight: 40 },
-                fontFamily: fonts.body,
-                fontSize: 12.5,
-                fontWeight: 650,
-                lineHeight: 1.25,
-                textAlign: "left",
-                color: d.action,
-                bgcolor: d.skySoft,
-                border: `1px solid ${d.borderSky}`,
-                borderRadius: "10px",
-                transition: "border-color .15s, box-shadow .15s",
-                "&:hover": {
-                  borderColor: d.action,
-                  boxShadow: "0 2px 8px rgba(20, 90, 140, .08)",
-                  "& .support-arrow": { transform: "translateX(3px)" },
-                },
-                "&:focus-visible": focusRing(d.action),
-              }}
-            >
-              <Box
-                aria-hidden
-                sx={{
-                  display: "grid",
-                  placeItems: "center",
-                  flexShrink: 0,
-                  width: 26,
-                  height: 26,
-                  borderRadius: "8px",
-                  bgcolor: d.surface,
-                  "& > svg": { fontSize: 17 },
-                }}
-              >
-                <SupportAgentOutlinedIcon />
-              </Box>
-              <Box
-                component="span"
-                sx={{
-                  flex: 1,
-                  minWidth: 0,
-                  // Wraps onto a second line on narrow sidebars rather than
-                  // cutting the label off.
-                  overflowWrap: "break-word",
-                }}
-              >
-                Contact support
-              </Box>
-              <ChevronRightRoundedIcon
-                className="support-arrow"
-                aria-hidden
-                sx={{
-                  fontSize: 18,
-                  flexShrink: 0,
-                  transition: "transform .15s",
-                  [MQ.compact]: { display: "none" },
-                }}
-              />
-            </ButtonBase>
-          )}
           <Box sx={{ px: "12px", fontSize: 10, color: d.muted }}>
             © {new Date().getFullYear()} BitFactory
           </Box>

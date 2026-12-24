@@ -10,7 +10,8 @@
 
 import React from "react";
 import { Box, Skeleton, Typography } from "@mui/material";
-import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
+import Link from "next/link";
+import { RADIUS_CARD, focusRing, useDaylight } from "@/lib/daylight";
 
 export type StatCardTone = "sky" | "mint" | "amber" | "danger";
 
@@ -27,6 +28,10 @@ export interface StatCardProps {
   /** Overrides the value's default text colour, e.g. success/danger for a
    * signed delta (24h change) where the number itself carries meaning. */
   valueColor?: string;
+  /** Makes the whole card a link. */
+  href?: string;
+  /** Extra lines under a divider, e.g. a related second figure. */
+  footer?: React.ReactNode;
 }
 
 export default function StatCard({
@@ -38,6 +43,8 @@ export default function StatCard({
   icon,
   isLoading = false,
   valueColor,
+  href,
+  footer,
 }: StatCardProps) {
   const { d, fonts, arctic } = useDaylight();
 
@@ -50,9 +57,10 @@ export default function StatCard({
 
   return (
     <Box
-      role="article"
-      aria-label={title}
-      className={arctic ? "bf-lift" : undefined}
+      {...(href
+        ? { component: Link, href }
+        : { role: "article", "aria-label": title })}
+      className={arctic ? "bf-lift bf-card" : undefined}
       sx={{
         minWidth: 0,
         height: "100%",
@@ -62,10 +70,17 @@ export default function StatCard({
         boxShadow: d.shadow,
         p: { xs: "15px 13px", sm: "19px 20px" },
         fontFamily: fonts.body,
+        ...(href && {
+          display: "block",
+          color: "inherit",
+          textDecoration: "none",
+          "&:focus-visible": focusRing(d.action),
+        }),
         // Arctic: one quiet surface; the tone only lights the icon corner.
         ...(arctic && {
           bgcolor: d.surface,
-          backgroundImage: `radial-gradient(150px 110px at 100% 0%, ${toneStyles.bg}, transparent)`,
+          // Wins over the shared .bf-card gradient.
+          backgroundImage: `radial-gradient(150px 110px at 100% 0%, ${toneStyles.bg}, transparent) !important`,
           borderColor: d.border,
           "@media (hover: hover)": {
             "&:hover": { borderColor: toneStyles.border },
@@ -120,7 +135,7 @@ export default function StatCard({
           sx={{
             fontFamily: fonts.heading,
             fontWeight: 750,
-            fontSize: { xs: 24, sm: 28 },
+            fontSize: { xs: arctic ? "clamp(17px, 5.6vw, 24px)" : 24, sm: 28 },
             lineHeight: 1.4,
             letterSpacing: { xs: "-.8px", sm: "-1px" },
             color: valueColor || d.text,
@@ -151,6 +166,21 @@ export default function StatCard({
       {caption && (
         <Box sx={{ fontSize: { xs: 10, sm: 11 }, color: d.cardMuted }}>
           {caption}
+        </Box>
+      )}
+
+      {footer && !isLoading && (
+        <Box
+          sx={{
+            mt: "8px",
+            pt: "8px",
+            borderTop: `1px solid ${d.border}`,
+            fontSize: { xs: 10, sm: 11 },
+            lineHeight: 1.7,
+            color: d.cardMuted,
+          }}
+        >
+          {footer}
         </Box>
       )}
     </Box>

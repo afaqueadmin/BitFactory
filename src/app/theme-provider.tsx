@@ -10,6 +10,9 @@ import {
 interface ThemeContextType {
   darkMode: boolean;
   toggleDarkMode: () => void;
+  /** The saved choice; null while the visitor has never picked a theme. */
+  choice?: boolean | null;
+  setDarkMode?: (value: boolean) => void;
 }
 
 export const ThemeContext = React.createContext<ThemeContextType | undefined>(
@@ -28,7 +31,7 @@ const DARK_MODE_COOKIE = "darkMode";
 
 export function ThemeProvider({
   children,
-  initialDarkMode = false,
+  initialDarkMode,
 }: {
   children: React.ReactNode;
   initialDarkMode?: boolean;
@@ -37,10 +40,16 @@ export function ThemeProvider({
   // the first client render matches the SSR'd markup exactly - reading
   // localStorage here instead would diverge from the server render and
   // cause a hydration flash/mismatch on every hard refresh.
-  const [darkMode, setDarkMode] = React.useState(initialDarkMode);
+  const [choice, setChoice] = React.useState<boolean | null>(
+    initialDarkMode ?? null,
+  );
+  const darkMode = choice ?? false;
 
   React.useEffect(() => {
-    document.cookie = `${DARK_MODE_COOKIE}=${darkMode}; path=/; max-age=31536000; samesite=lax`;
+    // Only a real choice is saved, so each area can keep its own default.
+    if (choice !== null) {
+      document.cookie = `${DARK_MODE_COOKIE}=${choice}; path=/; max-age=31536000; samesite=lax`;
+    }
     // Keep native UI (scrollbars, form controls) and the browser chrome in
     // step with the in-app toggle rather than the device theme.
     document.documentElement.style.colorScheme = darkMode ? "dark" : "light";
@@ -54,10 +63,10 @@ export function ThemeProvider({
       .forEach((m) =>
         m.setAttribute("content", darkMode ? "#090d16" : "#0f766e"),
       );
-  }, [darkMode]);
+  }, [choice, darkMode]);
 
   const toggleDarkMode = React.useCallback(() => {
-    setDarkMode((prev) => !prev);
+    setChoice((prev) => !(prev ?? false));
   }, []);
 
   const theme = React.useMemo(
@@ -108,7 +117,9 @@ export function ThemeProvider({
   );
 
   return (
-    <ThemeContext.Provider value={{ darkMode, toggleDarkMode }}>
+    <ThemeContext.Provider
+      value={{ darkMode, toggleDarkMode, choice, setDarkMode: setChoice }}
+    >
       <MuiThemeProvider theme={theme}>
         <CssBaseline />
         {children}

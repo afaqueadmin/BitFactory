@@ -1,18 +1,15 @@
-// src/components/daylight/FactoryStatusCard.tsx
 "use client";
 
 /**
- * FactoryStatusCard - Daylight version of the "Factory Status" fleet card.
- *
- * Same data as HostedMinersCard (running / inactive workers plus the per-pool
- * breakdown), laid out top to bottom for the narrow dashboard side column:
- * uptime ring + status summary, running / inactive stat tiles, per-pool
- * progress rows and a "view all miners" link.
+ * FactoryStatusCard - the fleet hero on the client dashboard: worker count,
+ * online / hashrate / uptime tiles, per-pool rows and links onward. Display
+ * only; every figure is passed in from data the dashboard already loads.
  */
 
 import React, { useState } from "react";
 import {
   Box,
+  Button,
   CircularProgress,
   IconButton,
   Tooltip,
@@ -22,7 +19,8 @@ import RefreshIcon from "@mui/icons-material/Refresh";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import Link from "next/link";
 import FanRotor from "@/components/premium/FanRotor";
-import { RADIUS_CARD, focusRing, useDaylight } from "@/lib/daylight";
+import { focusRing, useDaylight } from "@/lib/daylight";
+import { formatValue } from "@/lib/helpers/formatValue";
 
 export interface FactoryStatusCardProps {
   runningCount: number;
@@ -36,6 +34,12 @@ export interface FactoryStatusCardProps {
     luxor: { activeWorkers: number; inactiveWorkers: number };
     braiins: { activeWorkers: number; inactiveWorkers: number };
   };
+  /** Formatted 24 hour average, or "—" when it could not be loaded. */
+  hashrate: string;
+  /** 24 hour uptime as a fraction (0 to 1); null when not reported. */
+  uptime: number | null;
+  summaryLoading?: boolean;
+  unpaidInvoices: number;
 }
 
 export default function FactoryStatusCard({
@@ -47,8 +51,12 @@ export default function FactoryStatusCard({
   activePoolNames = [],
   totalMinerCount,
   poolBreakdown,
+  hashrate,
+  uptime,
+  summaryLoading = false,
+  unpaidInvoices,
 }: FactoryStatusCardProps) {
-  const { d, fonts, arctic } = useDaylight();
+  const { d, fonts } = useDaylight();
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const handleRefresh = async () => {
@@ -62,24 +70,18 @@ export default function FactoryStatusCard({
 
   const total = runningCount + errorCount;
   const runningPct = total > 0 ? (runningCount / total) * 100 : 0;
-  const allHealthy = total > 0 && errorCount === 0;
+  const known = !loading && !error;
 
-  const ringColor = d.success;
-  const ringTrack = errorCount > 0 ? d.danger : d.border;
-
-  const status = (() => {
-    if (total === 0) {
-      return { label: "No workers", bg: d.hover, color: d.muted };
-    }
-    if (allHealthy) {
-      return { label: "All running", bg: d.mint, color: d.success };
-    }
-    return {
-      label: `${errorCount} inactive`,
-      bg: d.dangerSoft,
-      color: d.danger,
-    };
-  })();
+  const status =
+    total === 0
+      ? { label: "No workers", bg: d.hover, color: d.muted }
+      : errorCount === 0
+        ? { label: "All running", bg: d.mint, color: d.success }
+        : {
+            label: `${errorCount} inactive`,
+            bg: d.dangerSoft,
+            color: d.danger,
+          };
 
   const pools = [
     {
@@ -113,13 +115,15 @@ export default function FactoryStatusCard({
       component="section"
       role="region"
       aria-label="Factory Status"
+      className="bf-card bf-card-glow"
       sx={{
         display: "flex",
         flexDirection: "column",
+        gap: "20px",
         minWidth: 0,
+        p: { xs: "20px 18px", sm: "26px 28px" },
         bgcolor: d.surface,
-        border: `1px solid ${d.border}`,
-        borderRadius: RADIUS_CARD,
+        border: `1px solid ${d.borderSky}`,
         boxShadow: d.shadow,
         fontFamily: fonts.body,
         color: d.text,
@@ -129,31 +133,56 @@ export default function FactoryStatusCard({
       <Box
         sx={{
           display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          gap: 1.5,
-          p: { xs: "19px 18px 0", sm: "23px 24px 0" },
+          alignItems: "center",
+          gap: { xs: "10px", sm: "16px" },
         }}
       >
-        <Box sx={{ minWidth: 0 }}>
-          <Typography
-            component="h2"
-            sx={{
-              fontFamily: fonts.heading,
-              fontWeight: 750,
-              fontSize: { xs: 16, sm: 18 },
-              letterSpacing: "-.035em",
-              color: d.text,
-            }}
-          >
+        <Box
+          aria-hidden
+          sx={{
+            width: { xs: 44, sm: 58 },
+            height: { xs: 44, sm: 58 },
+            flexShrink: 0,
+            color: d.action,
+          }}
+        >
+          <FanRotor spinning={runningCount > 0} speed={2.4} />
+        </Box>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography component="h2" className="bf-eyebrow" sx={{ m: 0 }}>
             Factory Status
           </Typography>
           <Typography
-            sx={{ fontSize: { xs: 11, sm: 12 }, color: d.muted, mt: "4px" }}
+            sx={{
+              fontFamily: fonts.heading,
+              fontSize: { xs: 22, sm: 32 },
+              fontWeight: 560,
+              letterSpacing: "-.03em",
+              lineHeight: 1.2,
+              color: d.text,
+            }}
           >
-            Live worker health across your pools
+            {known ? `${total} ${total === 1 ? "worker" : "workers"}` : "—"}
           </Typography>
         </Box>
+        {known && (
+          <Box
+            component="span"
+            sx={{
+              px: "10px",
+              py: "4px",
+              borderRadius: "20px",
+              bgcolor: status.bg,
+              color: status.color,
+              fontSize: 12,
+              fontWeight: 600,
+              whiteSpace: "nowrap",
+              display: { xs: "none", sm: "inline" },
+            }}
+          >
+            {status.label}
+          </Box>
+        )}
         <Tooltip title="Refresh worker data">
           <span>
             <IconButton
@@ -161,12 +190,11 @@ export default function FactoryStatusCard({
               disabled={loading || isRefreshing}
               aria-label="Refresh worker data"
               sx={{
-                width: 36,
-                height: 36,
+                width: 38,
+                height: 38,
                 flexShrink: 0,
                 border: `1px solid ${d.border}`,
-                borderRadius: "10px",
-                bgcolor: d.surface,
+                borderRadius: "11px",
                 color: d.muted,
                 "&:hover": { bgcolor: d.hover },
                 "&:focus-visible": focusRing(d.action),
@@ -182,313 +210,188 @@ export default function FactoryStatusCard({
         </Tooltip>
       </Box>
 
-      {/* Body */}
-      <Box sx={{ p: { xs: "18px", sm: "20px 24px 22px" }, flex: 1 }}>
-        {error && (
-          <Box
-            role="alert"
-            sx={{
-              mb: 2,
-              p: "12px",
-              border: `1px solid ${d.borderDanger}`,
-              borderRadius: "8px",
-              bgcolor: d.dangerSoft,
-              color: d.danger,
-              fontSize: 12,
-            }}
-          >
-            {error}
-          </Box>
-        )}
+      {error && (
+        <Box
+          role="alert"
+          sx={{
+            p: "12px",
+            border: `1px solid ${d.borderDanger}`,
+            borderRadius: "10px",
+            bgcolor: d.dangerSoft,
+            color: d.danger,
+            fontSize: 12,
+          }}
+        >
+          {error}
+        </Box>
+      )}
 
-        {loading ? (
-          <Box
-            sx={{ display: "flex", justifyContent: "center", py: 4 }}
-            role="status"
-            aria-label="Loading worker status"
-          >
-            <CircularProgress size={32} sx={{ color: d.action }} />
-          </Box>
-        ) : (
-          <>
-            {/* Uptime ring + summary */}
-            <Box
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: "16px",
-              }}
-            >
-              <Box
-                role="img"
-                aria-label={`${runningCount} of ${total} workers running`}
-                sx={{
-                  position: "relative",
-                  display: "grid",
-                  placeItems: "center",
-                  flexShrink: 0,
-                  width: arctic ? 116 : 88,
-                  height: arctic ? 116 : 88,
-                  borderRadius: "50%",
-                  background:
-                    total > 0
-                      ? `conic-gradient(${ringColor} 0 ${runningPct}%, ${ringTrack} ${runningPct}% 100%)`
-                      : d.border,
-                  "&::before": {
-                    content: '""',
-                    position: "absolute",
-                    inset: "8px",
-                    borderRadius: "50%",
-                    background: d.surface,
-                  },
-                }}
-              >
-                {arctic && (
-                  <Box
-                    aria-hidden
-                    sx={{
-                      position: "absolute",
-                      inset: "14px",
-                      color: d.action,
-                      opacity: 0.2,
-                    }}
-                  >
-                    <FanRotor spinning={runningCount > 0} speed={2.4} />
-                  </Box>
-                )}
-                <Box
-                  sx={{
-                    position: "relative",
-                    textAlign: "center",
-                    fontSize: 10,
-                    color: d.muted,
-                    lineHeight: 1.2,
-                  }}
-                >
-                  <Box
-                    component="strong"
-                    sx={{
-                      display: "block",
-                      fontFamily: fonts.heading,
-                      fontWeight: 750,
-                      fontSize: arctic ? 24 : 20,
-                      color: d.text,
-                    }}
-                  >
-                    {total > 0 ? `${Math.round(runningPct)}%` : "—"}
-                  </Box>
-                  online
-                </Box>
-              </Box>
-
-              <Box sx={{ minWidth: 0 }}>
-                <Box
-                  component="span"
-                  sx={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    px: "10px",
-                    py: "4px",
-                    borderRadius: "20px",
-                    bgcolor: status.bg,
-                    color: status.color,
-                    fontSize: 12,
-                    fontWeight: 600,
-                  }}
-                >
-                  <Box
-                    component="span"
-                    sx={{
-                      width: 6,
-                      height: 6,
-                      borderRadius: "50%",
-                      bgcolor: "currentColor",
-                    }}
-                  />
-                  {status.label}
-                </Box>
-                <Typography
-                  sx={{
-                    mt: "8px",
-                    fontSize: 12,
-                    lineHeight: 1.45,
-                    color: d.muted,
-                  }}
-                >
-                  <Box component="b" sx={{ color: d.text, fontWeight: 650 }}>
-                    {runningCount}
-                  </Box>{" "}
-                  of{" "}
-                  <Box component="b" sx={{ color: d.text, fontWeight: 650 }}>
-                    {total}
-                  </Box>{" "}
-                  workers running
-                </Typography>
-              </Box>
-            </Box>
-
-            {/* Running / inactive tiles */}
-            <Box
-              sx={{
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                gap: "10px",
-                mt: "20px",
-              }}
-            >
-              <StatTile
-                label="Running"
-                value={runningCount}
-                dot={d.success}
-                valueColor={d.text}
-              />
-              <StatTile
-                label="Inactive"
-                value={errorCount}
-                dot={d.danger}
-                valueColor={errorCount > 0 ? d.danger : d.text}
-                highlight={errorCount > 0}
-              />
-            </Box>
-
-            {/* Pool breakdown */}
-            {(pools.length > 0 || showTotalMiners) && (
-              <Box sx={{ mt: "22px" }}>
-                <Box
-                  sx={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "baseline",
-                    mb: "12px",
-                  }}
-                >
-                  <Typography
-                    component="h3"
-                    sx={{
-                      fontSize: 11,
-                      fontWeight: 650,
-                      letterSpacing: ".06em",
-                      textTransform: "uppercase",
-                      color: d.muted,
-                    }}
-                  >
-                    By pool
-                  </Typography>
-                  {showTotalMiners && (
-                    <Typography sx={{ fontSize: 12, color: d.muted }}>
-                      <Box
-                        component="b"
-                        sx={{ color: d.text, fontWeight: 650 }}
-                      >
-                        {totalMinerCount}
-                      </Box>{" "}
-                      miners
-                    </Typography>
-                  )}
-                </Box>
-
-                <Box
-                  sx={{ display: "flex", flexDirection: "column", gap: "14px" }}
-                >
-                  {pools.map((pool) => (
-                    <PoolRow
-                      key={pool.key}
-                      name={pool.name}
-                      color={pool.color}
-                      active={pool.stats!.activeWorkers}
-                      inactive={pool.stats!.inactiveWorkers}
-                    />
-                  ))}
-                </Box>
-              </Box>
-            )}
-          </>
-        )}
-      </Box>
-
-      {/* Footer link */}
+      {/* Online, hashrate, uptime */}
       <Box
-        component={Link}
-        href="/miners"
         sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          minHeight: 44,
-          p: { xs: "14px 18px", sm: "16px 24px" },
-          borderTop: `1px solid ${d.border}`,
-          borderRadius: `0 0 ${RADIUS_CARD} ${RADIUS_CARD}`,
-          fontSize: { xs: 12, sm: 13 },
-          fontWeight: 600,
-          color: d.action,
-          textDecoration: "none",
-          "&:hover": { color: d.actionHover, bgcolor: d.hover },
-          "&:focus-visible": {
-            ...focusRing(d.action),
-            outlineOffset: "-3px",
-          },
+          display: "grid",
+          gridTemplateColumns:
+            "repeat(auto-fit, minmax(min(170px, 100%), 1fr))",
+          gap: "12px",
         }}
       >
-        View all miners
-        <ArrowForwardIcon sx={{ fontSize: 16 }} aria-hidden />
+        <Tile
+          label="Online"
+          loading={loading}
+          value={known ? String(runningCount) : "—"}
+          suffix={known ? `/ ${total}` : undefined}
+          percent={known && total > 0 ? runningPct : undefined}
+          barColor={d.success}
+          trackColor={errorCount > 0 ? d.danger : undefined}
+        />
+        <Tile
+          label="Hashrate · 24 hours"
+          loading={summaryLoading}
+          value={hashrate}
+        />
+        <Tile
+          label="Uptime · 24 hours"
+          loading={summaryLoading}
+          value={uptime === null ? "—" : formatValue(uptime, "percentage")}
+          percent={uptime === null ? undefined : uptime * 100}
+          barColor={d.success}
+        />
+      </Box>
+
+      {/* Pool breakdown */}
+      {known && (pools.length > 0 || showTotalMiners) && (
+        <Box sx={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+          {showTotalMiners && (
+            <Typography sx={{ fontSize: 12, color: d.muted }}>
+              <Box component="b" sx={{ color: d.text }}>
+                {totalMinerCount}
+              </Box>{" "}
+              miners across both pools
+            </Typography>
+          )}
+          {pools.map((pool) => (
+            <PoolRow
+              key={pool.key}
+              name={pool.name}
+              color={pool.color}
+              active={pool.stats!.activeWorkers}
+              inactive={pool.stats!.inactiveWorkers}
+            />
+          ))}
+        </Box>
+      )}
+
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: "10px", mt: "auto" }}>
+        <Button
+          component={Link}
+          href="/miners"
+          variant="contained"
+          endIcon={<ArrowForwardIcon />}
+          sx={{ px: "20px", minHeight: 44 }}
+        >
+          View miners
+        </Button>
+        <Button
+          component={Link}
+          href="/invoices"
+          variant="outlined"
+          sx={{
+            px: "18px",
+            minHeight: 44,
+            color: d.text,
+            borderColor: d.border,
+            "&:hover": { borderColor: d.borderSky, bgcolor: d.hover },
+          }}
+        >
+          Invoices
+          {unpaidInvoices > 0 ? ` · ${unpaidInvoices} unpaid` : ""}
+        </Button>
       </Box>
     </Box>
   );
 }
 
-function StatTile({
+function Tile({
   label,
   value,
-  dot,
-  valueColor,
-  highlight = false,
+  suffix,
+  loading,
+  percent,
+  barColor,
+  trackColor,
 }: {
   label: string;
-  value: number;
-  dot: string;
-  valueColor: string;
-  highlight?: boolean;
+  value: string;
+  suffix?: string;
+  loading: boolean;
+  percent?: number;
+  barColor?: string;
+  trackColor?: string;
 }) {
   const { d, fonts } = useDaylight();
   return (
     <Box
       sx={{
-        p: "10px 12px",
-        borderRadius: "10px",
-        border: `1px solid ${highlight ? d.borderDanger : d.border}`,
-        bgcolor: highlight ? d.dangerSoft : d.canvas,
         minWidth: 0,
+        p: "14px 16px",
+        border: `1px solid ${d.border}`,
+        borderRadius: "14px",
+        bgcolor: d.hover,
       }}
     >
       <Box
         sx={{
-          display: "flex",
-          alignItems: "center",
-          gap: "6px",
-          fontSize: 11,
-          color: d.muted,
+          fontSize: 10.5,
+          fontWeight: 600,
+          letterSpacing: ".12em",
+          textTransform: "uppercase",
+          color: d.cardMuted,
         }}
       >
-        <Box
-          component="span"
-          aria-hidden
-          sx={{ width: 7, height: 7, borderRadius: "2px", bgcolor: dot }}
-        />
         {label}
       </Box>
       <Box
         sx={{
-          mt: "4px",
+          mt: "8px",
           fontFamily: fonts.heading,
-          fontWeight: 750,
-          fontSize: 20,
+          fontSize: 26,
+          fontWeight: 600,
           lineHeight: 1.2,
-          color: valueColor,
+          color: d.text,
+          fontVariantNumeric: "tabular-nums",
+          overflowWrap: "anywhere",
         }}
       >
-        {value}
+        {loading ? <CircularProgress size={20} /> : value}
+        {!loading && suffix && (
+          <Box
+            component="span"
+            sx={{ fontSize: 14, color: d.muted, ml: "4px" }}
+          >
+            {suffix}
+          </Box>
+        )}
       </Box>
+      {!loading && percent !== undefined && (
+        <Box
+          aria-hidden
+          sx={{
+            mt: "10px",
+            height: 6,
+            borderRadius: "3px",
+            overflow: "hidden",
+            bgcolor: trackColor ?? d.border,
+          }}
+        >
+          <Box
+            sx={{
+              width: `${Math.min(100, Math.max(0, percent))}%`,
+              height: "100%",
+              bgcolor: barColor,
+            }}
+          />
+        </Box>
+      )}
     </Box>
   );
 }
@@ -559,14 +462,7 @@ function PoolRow({
           overflow: "hidden",
         }}
       >
-        <Box
-          sx={{
-            width: `${pct}%`,
-            height: "100%",
-            borderRadius: "3px",
-            bgcolor: color,
-          }}
-        />
+        <Box sx={{ width: `${pct}%`, height: "100%", bgcolor: color }} />
       </Box>
     </Box>
   );

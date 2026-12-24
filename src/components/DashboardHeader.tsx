@@ -24,7 +24,7 @@ export default function DashboardHeader({
   daylight?: boolean;
 }) {
   const { user, loading } = useUser();
-  const { d, fonts } = useDaylight();
+  const { d, fonts, arctic } = useDaylight();
 
   if (daylight) {
     return (
@@ -59,7 +59,18 @@ export default function DashboardHeader({
             ) : (
               <>
                 Hello,&nbsp;
-                <Box component="span" sx={{ color: d.action }}>
+                <Box
+                  component="span"
+                  sx={{
+                    color: d.action,
+                    ...(arctic && {
+                      backgroundImage: `linear-gradient(100deg, ${d.action}, ${d.brand}, #818CF8)`,
+                      backgroundClip: "text",
+                      WebkitBackgroundClip: "text",
+                      WebkitTextFillColor: "transparent",
+                    }),
+                  }}
+                >
                   {user?.name || "Guest"}
                 </Box>
               </>

@@ -12,7 +12,18 @@ import { useAuth } from "@/lib/contexts/auth-context";
 import { SubaccountFilterProvider } from "@/lib/contexts/subaccountFilter-context";
 import { useTheme } from "@/app/theme-provider";
 import ArcticScope from "@/components/premium/ArcticScope";
-import { HEADER_HEIGHT, MQ, useDaylight } from "@/lib/daylight";
+import { HEADER_HEIGHT, MQ } from "@/lib/daylight";
+
+/** The sidebar group a page belongs to, shown above its heading. */
+function sectionFor(pathname: string | null) {
+  const starts = (...paths: string[]) =>
+    paths.some((p) => pathname === p || pathname?.startsWith(`${p}/`));
+  if (starts("/btc-price-history", "/btc-price-forecast")) return "Market";
+  if (starts("/hashprice-history", "/payback-analysis")) return "Market";
+  if (starts("/support", "/faq")) return "Support";
+  if (starts("/account-settings", "/security-setting")) return "Account";
+  return "Hosting";
+}
 
 export default function AuthLayout({
   children,
@@ -30,7 +41,6 @@ function AuthShell({ children }: { children: React.ReactNode }) {
   // This will throw if not within AuthProvider or ThemeProvider, which is what we want
   useAuth();
   useTheme();
-  const { d } = useDaylight();
   const pathname = usePathname();
 
   // The Daylight page treatment (pale canvas, guide padding) is currently
@@ -64,7 +74,6 @@ function AuthShell({ children }: { children: React.ReactNode }) {
           display: "flex",
           flexDirection: "column",
           minHeight: "100vh",
-          ...(isDaylightPage && { backgroundColor: d.canvas }),
         }}
       >
         <AppBarComponent />
@@ -85,6 +94,15 @@ function AuthShell({ children }: { children: React.ReactNode }) {
           }}
         >
           <SimulatedAccountBanner />
+          {/* The dashboard places its own label under the status banner. */}
+          {pathname !== "/dashboard" && (
+            <p
+              className="bf-eyebrow"
+              style={{ maxWidth: 1600, margin: "0 auto 8px" }}
+            >
+              {sectionFor(pathname)}
+            </p>
+          )}
           {children}
         </Box>
         <UserFooter />

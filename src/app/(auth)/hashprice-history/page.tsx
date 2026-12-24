@@ -61,6 +61,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSubaccountFilter } from "@/lib/contexts/subaccountFilter-context";
 import PillTab from "@/components/daylight/PillTab";
 import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
+import UpdatedAgo from "@/components/daylight/UpdatedAgo";
 
 interface ChartData {
   date: string;
@@ -195,11 +196,50 @@ function HashpriceStatCard({
           fontSize: { xs: 9, sm: 10 },
           lineHeight: 1.3,
           color: d.muted,
-          opacity: 0.85,
         }}
       >
         {source}
       </Typography>
+    </Box>
+  );
+}
+
+/** A titled set of related statistic cards. */
+function StatGroup({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  const { d, fonts } = useDaylight();
+
+  return (
+    <Box component="section" aria-label={title} sx={{ mt: "14px" }}>
+      <Typography
+        component="h2"
+        sx={{
+          fontFamily: fonts.heading,
+          fontWeight: 700,
+          fontSize: 14,
+          color: d.text,
+          mb: "8px",
+        }}
+      >
+        {title}
+      </Typography>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: {
+            xs: "repeat(2, minmax(0, 1fr))",
+            sm: "repeat(auto-fit, minmax(160px, 1fr))",
+          },
+          gap: { xs: "8px", sm: "10px" },
+        }}
+      >
+        {children}
+      </Box>
     </Box>
   );
 }
@@ -216,7 +256,11 @@ export default function HashpriceHistoryPage() {
   const queryDays = selectedTimeframe === "1D" ? 2 : days;
 
   // Fetch live pool-wide hashprice (today's real-time value)
-  const { data: liveData, isLoading: isLiveLoading } = useQuery({
+  const {
+    data: liveData,
+    isLoading: isLiveLoading,
+    dataUpdatedAt: liveAt,
+  } = useQuery({
     queryKey: ["pool-hashprice-live"],
     queryFn: async () => {
       const response = await fetch("/api/pool-hashprice-live");
@@ -345,166 +389,164 @@ export default function HashpriceHistoryPage() {
             ? "Your BTC hashprice from Luxor Mining"
             : "Your subaccount hashprice from Luxor Mining (BTC per PH/s per day) • Current: LIVE real-time • Chart: Historical"}
         </Typography>
+        <UpdatedAgo at={liveAt} />
       </Box>
 
-      {/* Statistics cards */}
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: {
-            xs: "1fr 1fr",
-            sm: "repeat(3, 1fr)",
-            md: "repeat(5, 1fr)",
-          },
-          gap: { xs: "8px", sm: "10px" },
-          mb: { xs: "18px", sm: "22px" },
-        }}
-      >
-        <HashpriceStatCard
-          label="BTC Price"
-          isLoading={isNetworkLoading}
-          value={
-            network?.btcPriceUsd != null ? formatUsd(network.btcPriceUsd) : null
-          }
-          source={`${network?.priceSource ?? "mempool.space"} · prices`}
-        />
+      {/* Statistics cards, grouped by what they describe */}
+      <Box sx={{ mb: { xs: "18px", sm: "22px" } }}>
+        <StatGroup title="Hashprice">
+          <HashpriceStatCard
+            label="Current Hashprice"
+            isLoading={isLiveLoading}
+            value={formatHashprice(cardStatistics.current)}
+            source="Luxor · pool-hashprice-live"
+          />
 
-        <HashpriceStatCard
-          label="Market Capitalization"
-          isLoading={isNetworkLoading}
-          value={
-            network?.marketCapUsd != null
-              ? `$${formatCompact(network.marketCapUsd)}`
-              : null
-          }
-          caption="Price × issued supply"
-          source={`${network?.priceSource ?? "mempool.space"} · mempool.space`}
-        />
+          <HashpriceStatCard
+            label="Period Change"
+            isLoading={false}
+            value={`${cardStatistics.change >= 0 ? "+" : ""}${
+              isMobile
+                ? `${cardStatistics.changePercent.toFixed(2)}%`
+                : `${formatHashprice(cardStatistics.change)} (${cardStatistics.changePercent.toFixed(2)}%)`
+            }`}
+            color={cardStatistics.change >= 0 ? d.success : d.danger}
+            source="Luxor · hashprice-history"
+          />
 
-        <HashpriceStatCard
-          label="Block Reward"
-          isLoading={isNetworkLoading}
-          value={
-            network?.blockReward != null ? `${network.blockReward} BTC` : null
-          }
-          caption={
-            network?.blockHeight != null
-              ? `Block ${network.blockHeight.toLocaleString("en-US")}`
-              : undefined
-          }
-          source="Derived · mempool.space height"
-        />
+          <HashpriceStatCard
+            label="High / Low"
+            isLoading={false}
+            value={`${formatHashprice(cardStatistics.high)} / ${formatHashprice(cardStatistics.low)}`}
+            source="Luxor · hashprice-history"
+          />
+        </StatGroup>
 
-        <HashpriceStatCard
-          label="Network Difficulty"
-          isLoading={isNetworkLoading}
-          value={
-            network?.networkDifficulty != null
-              ? formatCompact(network.networkDifficulty)
-              : null
-          }
-          source="mempool.space · mining/hashrate"
-        />
+        <StatGroup title="Network">
+          <HashpriceStatCard
+            label="BTC Price"
+            isLoading={isNetworkLoading}
+            value={
+              network?.btcPriceUsd != null
+                ? formatUsd(network.btcPriceUsd)
+                : null
+            }
+            source={`${network?.priceSource ?? "mempool.space"} · prices`}
+          />
 
-        <HashpriceStatCard
-          label="Avg Block Time"
-          isLoading={isNetworkLoading}
-          value={
-            network?.avgBlockTimeMs != null
-              ? formatBlockTime(network.avgBlockTimeMs)
-              : null
-          }
-          caption="Current epoch • 10m target"
-          source="mempool.space · difficulty-adjustment"
-        />
+          <HashpriceStatCard
+            label="Market Capitalization"
+            isLoading={isNetworkLoading}
+            value={
+              network?.marketCapUsd != null
+                ? `$${formatCompact(network.marketCapUsd)}`
+                : null
+            }
+            caption="Price × issued supply"
+            source={`${network?.priceSource ?? "mempool.space"} · mempool.space`}
+          />
 
-        <HashpriceStatCard
-          label="Halving Estimate"
-          isLoading={isNetworkLoading}
-          value={
-            network?.halving?.estimatedDate != null
-              ? formatAdjustmentDate(network.halving.estimatedDate)
-              : null
-          }
-          caption={
-            network?.halving?.blocksRemaining != null
-              ? `${network.halving.blocksRemaining.toLocaleString("en-US")} blocks to go`
-              : undefined
-          }
-          source="Derived · mempool.space height"
-        />
+          <HashpriceStatCard
+            label="Block Reward"
+            isLoading={isNetworkLoading}
+            value={
+              network?.blockReward != null ? `${network.blockReward} BTC` : null
+            }
+            caption={
+              network?.blockHeight != null
+                ? `Block ${network.blockHeight.toLocaleString("en-US")}`
+                : undefined
+            }
+            source="Derived · mempool.space height"
+          />
 
-        <HashpriceStatCard
-          label="Previous Difficulty Adjustment"
-          isLoading={isNetworkLoading}
-          value={
-            network?.previousRetargetPercent != null
-              ? `${network.previousRetargetPercent >= 0 ? "+" : ""}${network.previousRetargetPercent.toFixed(2)}%`
-              : null
-          }
-          // Rising difficulty cuts miner revenue, so it reads red — matching the
-          // estimated adjustment card below.
-          color={
-            network?.previousRetargetPercent != null &&
-            network.previousRetargetPercent > 0
-              ? d.danger
-              : d.success
-          }
-          source="mempool.space · difficulty-adjustment"
-        />
+          <HashpriceStatCard
+            label="Network Difficulty"
+            isLoading={isNetworkLoading}
+            value={
+              network?.networkDifficulty != null
+                ? formatCompact(network.networkDifficulty)
+                : null
+            }
+            source="mempool.space · mining/hashrate"
+          />
 
-        <HashpriceStatCard
-          label="Current Hashprice"
-          isLoading={isLiveLoading}
-          value={formatHashprice(cardStatistics.current)}
-          source="Luxor · pool-hashprice-live"
-        />
+          <HashpriceStatCard
+            label="Avg Block Time"
+            isLoading={isNetworkLoading}
+            value={
+              network?.avgBlockTimeMs != null
+                ? formatBlockTime(network.avgBlockTimeMs)
+                : null
+            }
+            caption="Current epoch • 10m target"
+            source="mempool.space · difficulty-adjustment"
+          />
+        </StatGroup>
 
-        <HashpriceStatCard
-          label="Period Change"
-          isLoading={false}
-          value={`${cardStatistics.change >= 0 ? "+" : ""}${
-            isMobile
-              ? `${cardStatistics.changePercent.toFixed(2)}%`
-              : `${formatHashprice(cardStatistics.change)} (${cardStatistics.changePercent.toFixed(2)}%)`
-          }`}
-          color={cardStatistics.change >= 0 ? d.success : d.danger}
-          source="Luxor · hashprice-history"
-        />
+        <StatGroup title="Halving and difficulty">
+          <HashpriceStatCard
+            label="Halving Estimate"
+            isLoading={isNetworkLoading}
+            value={
+              network?.halving?.estimatedDate != null
+                ? formatAdjustmentDate(network.halving.estimatedDate)
+                : null
+            }
+            caption={
+              network?.halving?.blocksRemaining != null
+                ? `${network.halving.blocksRemaining.toLocaleString("en-US")} blocks to go`
+                : undefined
+            }
+            source="Derived · mempool.space height"
+          />
 
-        <HashpriceStatCard
-          label="High / Low"
-          isLoading={false}
-          value={`${formatHashprice(cardStatistics.high)} / ${formatHashprice(cardStatistics.low)}`}
-          source="Luxor · hashprice-history"
-        />
+          <HashpriceStatCard
+            label="Previous Difficulty Adjustment"
+            isLoading={isNetworkLoading}
+            value={
+              network?.previousRetargetPercent != null
+                ? `${network.previousRetargetPercent >= 0 ? "+" : ""}${network.previousRetargetPercent.toFixed(2)}%`
+                : null
+            }
+            // Rising difficulty cuts miner revenue, so it reads red — matching the
+            // estimated adjustment card below.
+            color={
+              network?.previousRetargetPercent != null &&
+              network.previousRetargetPercent > 0
+                ? d.danger
+                : d.success
+            }
+            source="mempool.space · difficulty-adjustment"
+          />
 
-        <HashpriceStatCard
-          label="Est. Difficulty Adjustment"
-          isLoading={isDifficultyLoading}
-          value={
-            estimatedChangePercent == null
-              ? null
-              : `${estimatedChangePercent >= 0 ? "+" : ""}${estimatedChangePercent.toFixed(2)}%`
-          }
-          color={
-            estimatedChangePercent != null && estimatedChangePercent > 0
-              ? d.danger
-              : d.success
-          }
-          source="mempool.space · difficulty-adjustment"
-        />
+          <HashpriceStatCard
+            label="Est. Difficulty Adjustment"
+            isLoading={isDifficultyLoading}
+            value={
+              estimatedChangePercent == null
+                ? null
+                : `${estimatedChangePercent >= 0 ? "+" : ""}${estimatedChangePercent.toFixed(2)}%`
+            }
+            color={
+              estimatedChangePercent != null && estimatedChangePercent > 0
+                ? d.danger
+                : d.success
+            }
+            source="mempool.space · difficulty-adjustment"
+          />
 
-        <HashpriceStatCard
-          label="Difficulty Adjustment Date Estimate"
-          isLoading={isDifficultyLoading}
-          value={
-            estimatedRetargetDate == null
-              ? null
-              : formatAdjustmentDate(estimatedRetargetDate)
-          }
-          source="mempool.space · difficulty-adjustment"
-        />
+          <HashpriceStatCard
+            label="Difficulty Adjustment Date Estimate"
+            isLoading={isDifficultyLoading}
+            value={
+              estimatedRetargetDate == null
+                ? null
+                : formatAdjustmentDate(estimatedRetargetDate)
+            }
+            source="mempool.space · difficulty-adjustment"
+          />
+        </StatGroup>
       </Box>
 
       {/* Chart card */}
