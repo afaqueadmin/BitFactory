@@ -78,14 +78,52 @@ interface DashboardStats {
   warnings: string[];
 }
 
+class DashboardRequestError extends Error {
+  constructor(readonly status: number) {
+    super("Failed to fetch dashboard statistics");
+  }
+}
+
+function useAdminDashboardStats({ enabled = true } = {}) {
+  return useQuery<DashboardStats>({
+    queryKey: ["adminDashboard"],
+    queryFn: async () => {
+      const response = await fetch("/api/admin/dashboard");
+
+      if (!response.ok) {
+        throw new DashboardRequestError(response.status);
+      }
+
+      const data = await response.json();
+
+      if (!data.success) {
+        throw new Error(data.error || "Failed to fetch stats");
+      }
+
+      return data.data;
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    // A 403 means no dashboard cards: asking again won't change that.
+    retry: (failures, error) =>
+      !(error instanceof DashboardRequestError && error.status === 403) &&
+      failures < 2,
+    enabled,
+  });
+}
+
 /**
  * /adminpanel is always open to staff (everyone lands here). Each card needs
  * its own dashboard_* permission; the API sends only those cards' figures.
- * With none, only the welcome header shows and no data is requested.
+ * With none, only the welcome header shows.
  */
 export default function AdminDashboard() {
   const { user, loading } = useUser();
   const { d, fonts } = useDaylight();
+  const hasCards = DASHBOARD_CARD_PERMISSIONS.some((p) => can(user, p));
+  // Start the figures alongside the profile request rather than after it.
+  // DashboardContent reads the same query. Until the profile arrives the
+  // permissions are unknown; the API answers 403 to staff with no cards.
+  useAdminDashboardStats({ enabled: !user || hasCards });
   if (loading || !user) {
     return (
       <Box sx={{ p: 4, display: "flex", justifyContent: "center" }}>
@@ -93,7 +131,7 @@ export default function AdminDashboard() {
       </Box>
     );
   }
-  if (!DASHBOARD_CARD_PERMISSIONS.some((p) => can(user, p))) {
+  if (!hasCards) {
     return (
       <Box
         sx={{
@@ -125,30 +163,7 @@ function DashboardContent() {
     "total",
   );
 
-  const {
-    data: stats,
-    isLoading: loading,
-    error,
-  } = useQuery<DashboardStats>({
-    queryKey: ["adminDashboard"],
-    queryFn: async () => {
-      const response = await fetch("/api/admin/dashboard");
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch dashboard statistics");
-      }
-
-      const data = await response.json();
-
-      if (!data.success) {
-        throw new Error(data.error || "Failed to fetch stats");
-      }
-
-      return data.data;
-    },
-    staleTime: 5 * 60 * 1000, // 5 minutes
-    retry: 2,
-  });
+  const { data: stats, isLoading: loading, error } = useAdminDashboardStats();
 
   // Get pool stats based on poolMode
   const getPoolStats = (mode: "total" | "luxor" | "braiins") => {
