@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Box,
   Button,
@@ -8,6 +8,7 @@ import {
   Stack,
   Alert,
   CircularProgress,
+  LinearProgress,
   Paper,
   Table,
   TableBody,
@@ -32,6 +33,7 @@ import {
   Receipt as ReceiptIcon,
 } from "@mui/icons-material";
 import AdminValueCard from "@/components/admin/AdminValueCard";
+import { dedupeInFlight } from "@/lib/dedupeInFlight";
 import { useDaylight } from "@/lib/daylight";
 import {
   CellNote,
@@ -62,7 +64,6 @@ interface ClientTransaction {
   transaction_category: string;
   transaction_id: string;
   subaccount_name: string;
-  _internalReactKey?: string; // Internal ID for React rendering, independent of API data
 }
 
 interface TransactionStats {
@@ -84,6 +85,12 @@ interface ApiResponse {
       braiins: TransactionStats;
     };
     customers: Customer[];
+    pagination: {
+      page: number;
+      pageSize: number;
+      total: number;
+      totalPages: number;
+    };
     /** Pool fetches that failed (the rest of the data still loaded). */
     warnings?: string[];
   };
@@ -91,58 +98,76 @@ interface ApiResponse {
   error?: string;
 }
 
-interface PageState {
-  customers: Customer[];
-  transactions: ClientTransaction[];
-  selectedCustomerIds: string[];
+type SortField =
+  "customerName" | "dateTime" | "pool" | "type" | "amount" | "amountUsd";
+
+/** Everything the server is asked for; a change loads it again. */
+interface Query {
+  /** null means every customer. */
+  customerIds: string[] | null;
   poolFilter: "all" | "luxor" | "braiins";
   typeFilter: "all" | "credit" | "debit";
   startDate: string;
   endDate: string;
-  currentPage: number;
-  pageSize: number;
-  loading: boolean;
-  error: string | null;
+  page: number;
+  sortField: SortField;
+  sortOrder: "asc" | "desc";
+  /** Read the pools again, not the server's cached result. */
+  refresh: boolean;
+}
+
+interface Results {
+  customers: Customer[];
+  transactions: ClientTransaction[];
+  pagination: ApiResponse["data"]["pagination"];
   warnings: string[];
 }
+
+const PAGE_SIZE = 20;
 
 // Utility: Format date for API
 const formatDateForApi = (date: Date): string => {
   return date.toISOString().split("T")[0];
 };
 
-/**
- * Utility: Add unique internal React keys to transactions
- * This ensures React can properly track and reconcile component updates
- * independent of API data which may have missing or duplicate values
- */
-const addInternalReactKeys = (
-  transactions: ClientTransaction[],
-): ClientTransaction[] => {
-  return transactions.map((tx, idx) => ({
-    ...tx,
-    _internalReactKey: `${Date.now()}-${idx}-${Math.random()}`,
-  }));
+const historyUrl = (query: Query) => {
+  const params = new URLSearchParams({
+    pool: query.poolFilter,
+    type: query.typeFilter,
+    start_date: query.startDate,
+    end_date: query.endDate,
+    sort: query.sortField,
+    order: query.sortOrder,
+    page: String(query.page),
+    page_size: String(PAGE_SIZE),
+  });
+  if (query.customerIds?.length) {
+    params.set("customerIds", query.customerIds.join(","));
+  }
+  if (query.refresh) params.set("refresh", "1");
+  return `/api/admin/client-transaction-history?${params}`;
 };
 
 export default function ClientTransactionHistoryPage() {
   const { d, fonts } = useDaylight();
   const ds = useDaylightAdminSx();
-  const [state, setState] = useState<PageState>({
-    customers: [],
-    transactions: [],
-    selectedCustomerIds: [],
+  const [query, setQuery] = useState<Query>({
+    customerIds: null,
     poolFilter: "all",
     typeFilter: "all",
     startDate: formatDateForApi(new Date("2020-01-01")),
     endDate: formatDateForApi(new Date()),
-    currentPage: 1,
-    pageSize: 20,
-    loading: true,
-    error: null,
+    page: 1,
+    sortField: "dateTime",
+    sortOrder: "desc",
+    refresh: false,
+  });
+  const [results, setResults] = useState<Results>({
+    customers: [],
+    transactions: [],
+    pagination: { page: 1, pageSize: PAGE_SIZE, total: 0, totalPages: 1 },
     warnings: [],
   });
-
   const [stats, setStats] = useState<TransactionStats>({
     totalCredits: 0,
     totalDebits: 0,
@@ -151,379 +176,121 @@ export default function ClientTransactionHistoryPage() {
     totalDebitsUsd: 0,
     netAmountUsd: 0,
   });
+  const [loading, setLoading] = useState(true);
+  const [fetching, setFetching] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  useEffect(() => {
+    // A slower, older answer must not replace a newer one
+    let stale = false;
+    const url = historyUrl(query);
+    setFetching(true);
+    setError(null);
 
-  // UI-only pagination
-  const [tableCurrentPage, setTableCurrentPage] = useState(1);
-  const tableRowsPerPage = 20;
-
-  // Sort state
-  const [sortField, setSortField] = useState<
-    "customerName" | "dateTime" | "pool" | "type" | "amount" | "amountUsd"
-  >("dateTime");
-  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
-
-  /**
-   * Fetch transactions for selected customers
-   */
-  const fetchTransactions = useCallback(
-    async (
-      customerIds: string[],
-      poolFilter: string,
-      typeFilter: string,
-      startDate: string,
-      endDate: string,
-    ) => {
-      try {
-        setState((prev) => ({ ...prev, error: null }));
-
-        const validIds = customerIds.filter((id) => id && id.trim());
-
-        console.log(
-          "[Client Transaction History] Fetching transactions for customers:",
-          validIds,
-        );
-
-        const url = new URL(
-          "/api/admin/client-transaction-history",
-          window.location.origin,
-        );
-        if (validIds.length > 0) {
-          url.searchParams.set("customerIds", validIds.join(","));
+    // Shared while in flight: React Strict Mode runs this effect twice in
+    // development.
+    dedupeInFlight(url, async (): Promise<ApiResponse> => {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`API returned status ${response.status}`);
+      }
+      return response.json();
+    })
+      .then((body) => {
+        if (stale) return;
+        if (!body.success) {
+          throw new Error(body.error || "Failed to fetch transactions");
         }
-        url.searchParams.set("pool", poolFilter);
-        url.searchParams.set("type", typeFilter);
-        url.searchParams.set("start_date", startDate);
-        url.searchParams.set("end_date", endDate);
-
-        const response = await fetch(url.toString());
-
-        if (!response.ok) {
-          throw new Error(`API returned status ${response.status}`);
-        }
-
-        const data: ApiResponse = await response.json();
-
-        if (!data.success) {
-          throw new Error(data.error || "Failed to fetch transactions");
-        }
-
-        setStats(data.data.summary);
-
-        setState((prev) => ({
-          ...prev,
-          transactions: addInternalReactKeys(data.data.transactions),
-          currentPage: 1,
-          error: null,
-          warnings: data.data.warnings ?? [],
-        }));
-
-        console.log(
-          `[Client Transaction History] Successfully fetched ${data.data.transactions.length} transactions`,
-        );
-      } catch (error) {
-        const errorMsg =
-          error instanceof Error ? error.message : "Unknown error occurred";
-        console.error(
-          "[Client Transaction History] Error fetching transactions:",
-          errorMsg,
-        );
-        setState((prev) => ({
+        setStats(body.data.summary);
+        setResults({
+          customers: body.data.customers,
+          transactions: body.data.transactions,
+          pagination: body.data.pagination,
+          warnings: body.data.warnings ?? [],
+        });
+      })
+      .catch((err) => {
+        if (stale) return;
+        console.error("[Client Transaction History] Error fetching:", err);
+        setError(err instanceof Error ? err.message : "Unknown error occurred");
+        setResults((prev) => ({
           ...prev,
           transactions: [],
-          error: errorMsg,
+          pagination: { ...prev.pagination, total: 0, totalPages: 1 },
           warnings: [],
         }));
-      }
-    },
-    [],
-  );
+      })
+      .finally(() => {
+        if (stale) return;
+        setLoading(false);
+        setFetching(false);
+      });
 
-  /**
-   * Initialize on component mount
-   */
-  useEffect(() => {
-    const initializeTransactions = async () => {
-      try {
-        console.log(
-          "[Client Transaction History] Initializing - fetching transactions...",
-        );
-
-        const response = await fetch(
-          `/api/admin/client-transaction-history?pool=all&type=all&start_date=${formatDateForApi(
-            new Date("2020-01-01"),
-          )}&end_date=${formatDateForApi(new Date())}`,
-        );
-
-        if (!response.ok) {
-          throw new Error(`API returned status ${response.status}`);
-        }
-
-        const data: ApiResponse = await response.json();
-
-        if (!data.success) {
-          throw new Error(data.error || "Failed to fetch transactions");
-        }
-
-        // Select all customers by default
-        const customerIds = data.data.customers.map((c) => c.id);
-
-        setStats(data.data.summary);
-
-        setState((prev) => ({
-          ...prev,
-          customers: data.data.customers,
-          transactions: addInternalReactKeys(data.data.transactions),
-          selectedCustomerIds: customerIds,
-          loading: false,
-          error: null,
-          warnings: data.data.warnings ?? [],
-        }));
-
-        console.log(
-          `[Client Transaction History] Successfully initialized with ${data.data.customers.length} customers and ${data.data.transactions.length} transactions`,
-        );
-      } catch (error) {
-        const errorMsg =
-          error instanceof Error ? error.message : "Unknown error occurred";
-        console.error(
-          "[Client Transaction History] Error initializing:",
-          errorMsg,
-        );
-        setState((prev) => ({
-          ...prev,
-          loading: false,
-          error: errorMsg,
-        }));
-      }
+    return () => {
+      stale = true;
     };
+  }, [query]);
 
-    initializeTransactions();
-  }, []);
+  // Any change other than the page itself goes back to the first page
+  const updateQuery = (changes: Partial<Query>) =>
+    setQuery((prev) => ({ ...prev, page: 1, refresh: false, ...changes }));
 
-  /**
-   * Handle customer selection change
-   */
+  // The picker's ticks: every customer until one is changed
+  const selectedCustomerIds =
+    query.customerIds ?? results.customers.map((c) => c.id);
+
   const handleCustomerChange = (customerIds: string | string[]) => {
-    const selectedIds = Array.isArray(customerIds)
-      ? customerIds
-      : [customerIds];
-
-    const validIds = selectedIds.filter((id) => id && id.trim());
-
-    setState((prev) => ({
-      ...prev,
-      selectedCustomerIds: validIds,
-      currentPage: 1,
-    }));
-
-    fetchTransactions(
-      validIds,
-      state.poolFilter,
-      state.typeFilter,
-      state.startDate,
-      state.endDate,
-    );
+    const validIds = (
+      Array.isArray(customerIds) ? customerIds : [customerIds]
+    ).filter((id) => id && id.trim());
+    // All of them is sent as none, the same request as the first load
+    updateQuery({
+      customerIds:
+        validIds.length === results.customers.length ? null : validIds,
+    });
   };
 
-  /**
-   * Handle pool filter change
-   */
   const handlePoolChange = (
     _event: React.MouseEvent<HTMLElement>,
     newPool: string | null,
   ) => {
     if (newPool === null) return; // Prevent deselecting all
-
-    const poolFilter = newPool as "all" | "luxor" | "braiins";
-
-    setState((prev) => ({
-      ...prev,
-      poolFilter,
-      currentPage: 1,
-    }));
-
-    fetchTransactions(
-      state.selectedCustomerIds,
-      poolFilter,
-      state.typeFilter,
-      state.startDate,
-      state.endDate,
-    );
+    updateQuery({ poolFilter: newPool as Query["poolFilter"] });
   };
 
-  /**
-   * Handle transaction type change
-   */
   const handleTypeChange = (event: { target: { value: string } }) => {
-    const typeFilter = event.target.value as "all" | "credit" | "debit";
-
-    setState((prev) => ({
-      ...prev,
-      typeFilter,
-      currentPage: 1,
-    }));
-
-    fetchTransactions(
-      state.selectedCustomerIds,
-      state.poolFilter,
-      typeFilter,
-      state.startDate,
-      state.endDate,
-    );
+    updateQuery({ typeFilter: event.target.value as Query["typeFilter"] });
   };
 
-  /**
-   * Handle start date change
-   */
   const handleStartDateChange = (
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
-    const startDate = event.target.value;
-
-    setState((prev) => ({
-      ...prev,
-      startDate,
-      currentPage: 1,
-    }));
-
-    fetchTransactions(
-      state.selectedCustomerIds,
-      state.poolFilter,
-      state.typeFilter,
-      startDate,
-      state.endDate,
-    );
+    updateQuery({ startDate: event.target.value });
   };
 
-  /**
-   * Handle end date change
-   */
   const handleEndDateChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const endDate = event.target.value;
-
-    setState((prev) => ({
-      ...prev,
-      endDate,
-      currentPage: 1,
-    }));
-
-    fetchTransactions(
-      state.selectedCustomerIds,
-      state.poolFilter,
-      state.typeFilter,
-      state.startDate,
-      endDate,
-    );
+    updateQuery({ endDate: event.target.value });
   };
 
-  /**
-   * Handle manual refresh
-   */
-  const handleRefresh = async () => {
-    setIsRefreshing(true);
-    try {
-      await fetchTransactions(
-        state.selectedCustomerIds,
-        state.poolFilter,
-        state.typeFilter,
-        state.startDate,
-        state.endDate,
-      );
-    } finally {
-      setIsRefreshing(false);
-    }
+  const handleRefresh = () => {
+    setQuery((prev) => ({ ...prev, refresh: true }));
   };
 
-  /**
-   * Handle table column sorting
-   */
-  const handleSort = (
-    field:
-      "customerName" | "dateTime" | "pool" | "type" | "amount" | "amountUsd",
-  ) => {
-    if (sortField === field) {
-      setSortOrder(sortOrder === "asc" ? "desc" : "asc");
-    } else {
-      setSortField(field);
-      setSortOrder("asc");
-    }
-  };
-
-  /**
-   * Sort transactions based on current sort field and order
-   */
-  const getSortedTransactions = () => {
-    const sorted = [...state.transactions].sort((a, b) => {
-      let compareA: string | number = "";
-      let compareB: string | number = "";
-
-      switch (sortField) {
-        case "customerName":
-          compareA = a.customerName || "";
-          compareB = b.customerName || "";
-          break;
-        case "dateTime":
-          compareA = new Date(a.date_time).getTime();
-          compareB = new Date(b.date_time).getTime();
-          break;
-        case "pool":
-          compareA = a.pool || "";
-          compareB = b.pool || "";
-          break;
-        case "type":
-          compareA = a.transaction_type || "";
-          compareB = b.transaction_type || "";
-          break;
-        case "amount":
-          compareA = a.currency_amount || 0;
-          compareB = b.currency_amount || 0;
-          break;
-        case "amountUsd":
-          compareA = a.usd_equivalent || 0;
-          compareB = b.usd_equivalent || 0;
-          break;
-        default:
-          compareA = "";
-          compareB = "";
-      }
-
-      // Handle string comparison
-      if (typeof compareA === "string" && typeof compareB === "string") {
-        return sortOrder === "asc"
-          ? compareA.localeCompare(compareB)
-          : compareB.localeCompare(compareA);
-      }
-
-      // Handle number comparison
-      if (typeof compareA === "number" && typeof compareB === "number") {
-        return sortOrder === "asc" ? compareA - compareB : compareB - compareA;
-      }
-
-      return 0;
+  const handleSort = (field: SortField) => {
+    updateQuery({
+      sortField: field,
+      sortOrder:
+        query.sortField === field && query.sortOrder === "asc" ? "desc" : "asc",
     });
-
-    return sorted;
   };
 
-  // Paginate transactions
-  const paginatedTransactions = useMemo(() => {
-    const sorted = getSortedTransactions();
-    const start = (tableCurrentPage - 1) * tableRowsPerPage;
-    const end = start + tableRowsPerPage;
-    return sorted.slice(start, end);
-  }, [
-    state.transactions,
-    sortField,
-    sortOrder,
-    tableCurrentPage,
-    getSortedTransactions,
-  ]);
+  const handlePageChange = (page: number) => updateQuery({ page });
 
-  const totalPages = Math.ceil(state.transactions.length / tableRowsPerPage);
+  const { sortField, sortOrder } = query;
+  const { page, pageSize, total, totalPages } = results.pagination;
+  const isRefreshing = fetching && query.refresh;
 
-  if (state.loading) {
+  if (loading) {
     return (
       <Box
         sx={{
@@ -548,7 +315,7 @@ export default function ClientTransactionHistoryPage() {
             variant="outlined"
             startIcon={<RefreshIcon />}
             onClick={handleRefresh}
-            disabled={isRefreshing || state.selectedCustomerIds.length === 0}
+            disabled={fetching || selectedCustomerIds.length === 0}
             sx={ds.outlineBtnSx}
           >
             {isRefreshing ? "Refreshing..." : "Refresh"}
@@ -598,7 +365,7 @@ export default function ClientTransactionHistoryPage() {
             <InputLabel>Select Customers</InputLabel>
             <Select
               multiple
-              value={state.selectedCustomerIds}
+              value={selectedCustomerIds}
               onChange={(e) =>
                 handleCustomerChange(
                   typeof e.target.value === "string"
@@ -615,18 +382,18 @@ export default function ClientTransactionHistoryPage() {
               <MenuItem disableRipple>
                 <Checkbox
                   checked={
-                    state.customers.length > 0 &&
-                    state.selectedCustomerIds.length === state.customers.length
+                    results.customers.length > 0 &&
+                    selectedCustomerIds.length === results.customers.length
                   }
                   indeterminate={
-                    state.selectedCustomerIds.length > 0 &&
-                    state.selectedCustomerIds.length < state.customers.length
+                    selectedCustomerIds.length > 0 &&
+                    selectedCustomerIds.length < results.customers.length
                   }
                   onChange={() => {
-                    if (state.selectedCustomerIds.length > 0) {
+                    if (selectedCustomerIds.length > 0) {
                       handleCustomerChange([]);
                     } else {
-                      const allIds = state.customers.map((c) => c.id);
+                      const allIds = results.customers.map((c) => c.id);
                       handleCustomerChange(allIds);
                     }
                   }}
@@ -635,10 +402,10 @@ export default function ClientTransactionHistoryPage() {
               </MenuItem>
 
               {/* Individual Customers */}
-              {state.customers.map((customer) => (
+              {results.customers.map((customer) => (
                 <MenuItem key={customer.id} value={customer.id}>
                   <Checkbox
-                    checked={state.selectedCustomerIds.includes(customer.id)}
+                    checked={selectedCustomerIds.includes(customer.id)}
                   />
                   <ListItemText
                     primary={customer.name || customer.email}
@@ -662,7 +429,7 @@ export default function ClientTransactionHistoryPage() {
               Pool
             </Typography>
             <ToggleButtonGroup
-              value={state.poolFilter}
+              value={query.poolFilter}
               exclusive
               onChange={handlePoolChange}
               fullWidth
@@ -680,20 +447,20 @@ export default function ClientTransactionHistoryPage() {
               <InputLabel>Start Date</InputLabel>
               <OutlinedInput
                 type="date"
-                value={state.startDate}
+                value={query.startDate}
                 onChange={handleStartDateChange}
                 label="Start Date"
-                inputProps={{ max: state.endDate }}
+                inputProps={{ max: query.endDate }}
               />
             </FormControl>
             <FormControl>
               <InputLabel>End Date</InputLabel>
               <OutlinedInput
                 type="date"
-                value={state.endDate}
+                value={query.endDate}
                 onChange={handleEndDateChange}
                 label="End Date"
-                inputProps={{ min: state.startDate }}
+                inputProps={{ min: query.startDate }}
               />
             </FormControl>
           </Box>
@@ -702,7 +469,7 @@ export default function ClientTransactionHistoryPage() {
           <FormControl fullWidth>
             <InputLabel>Transaction Type</InputLabel>
             <Select
-              value={state.typeFilter}
+              value={query.typeFilter}
               label="Transaction Type"
               onChange={handleTypeChange}
             >
@@ -713,17 +480,17 @@ export default function ClientTransactionHistoryPage() {
           </FormControl>
         </Stack>
 
-        {state.error && (
+        {error && (
           <Alert severity="error" sx={{ mt: 2, ...ds.alertSx("error") }}>
-            {state.error}
+            {error}
           </Alert>
         )}
 
-        {state.warnings.length > 0 && (
+        {results.warnings.length > 0 && (
           <Alert severity="warning" sx={{ mt: 2, ...ds.alertSx("warning") }}>
             Some transactions could not be loaded:
             <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
-              {state.warnings.map((warning) => (
+              {results.warnings.map((warning) => (
                 <li key={warning}>{warning}</li>
               ))}
             </Box>
@@ -738,7 +505,7 @@ export default function ClientTransactionHistoryPage() {
             Transactions
           </Typography>
 
-          {state.selectedCustomerIds.length === 0 ? (
+          {selectedCustomerIds.length === 0 ? (
             <Box sx={{ textAlign: "center", py: 4 }}>
               <ReceiptIcon
                 sx={{ fontSize: 40, color: d.inputBorder, mb: 1 }}
@@ -748,7 +515,7 @@ export default function ClientTransactionHistoryPage() {
                 Please select at least one customer to view transactions
               </Typography>
             </Box>
-          ) : state.transactions.length === 0 ? (
+          ) : results.transactions.length === 0 && !fetching ? (
             <Box sx={{ textAlign: "center", py: 4 }}>
               <ReceiptIcon
                 sx={{ fontSize: 40, color: d.inputBorder, mb: 1 }}
@@ -760,7 +527,11 @@ export default function ClientTransactionHistoryPage() {
             </Box>
           ) : (
             <>
-              <TableContainer>
+              <Box sx={{ height: 4 }}>{fetching && <LinearProgress />}</Box>
+              <TableContainer
+                sx={{ opacity: fetching ? 0.6 : 1 }}
+                aria-busy={fetching}
+              >
                 <Table>
                   <TableHead>
                     <TableRow>
@@ -829,8 +600,9 @@ export default function ClientTransactionHistoryPage() {
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {paginatedTransactions.map((tx) => (
-                      <TableRow key={tx._internalReactKey}>
+                    {results.transactions.map((tx, index) => (
+                      // Pool transaction ids repeat, so the position is added
+                      <TableRow key={`${tx.id}-${index}`}>
                         <TableCell>
                           <Typography variant="body2" sx={{ fontWeight: 600 }}>
                             {tx.customerName}
@@ -934,9 +706,9 @@ export default function ClientTransactionHistoryPage() {
                 }}
               >
                 <Typography variant="caption" sx={{ color: d.muted }}>
-                  Showing{" "}
-                  {Math.min(state.transactions.length, tableRowsPerPage)} of{" "}
-                  {state.transactions.length} transactions
+                  {total === 0
+                    ? "Loading transactions..."
+                    : `Showing ${(page - 1) * pageSize + 1}-${Math.min(page * pageSize, total)} of ${total} transactions`}
                 </Typography>
 
                 <Box
@@ -948,8 +720,9 @@ export default function ClientTransactionHistoryPage() {
                 >
                   <Pagination
                     count={totalPages}
-                    page={tableCurrentPage}
-                    onChange={(_, page) => setTableCurrentPage(page)}
+                    page={page}
+                    onChange={(_, next) => handlePageChange(next)}
+                    disabled={fetching}
                     size="small"
                     showFirstButton
                     showLastButton
