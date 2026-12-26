@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { fetchAuthCheck } from "@/lib/authCheck";
 
 const PASSKEY_OFFER_FLAG = "bf_offer_passkey_setup";
@@ -51,6 +51,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
+  // The login page never needs the check: the proxy already redirects
+  // signed-in visitors away from it.
+  const onLoginPage = usePathname()?.startsWith("/login") ?? false;
 
   // Restore sessionId from localStorage on mount
   useEffect(() => {
@@ -58,21 +61,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (stored) setSessionId(stored);
   }, []);
 
-  // Check authentication status when component mounts
+  // Check authentication status on mount or on leaving the login page (the
+  // provider stays mounted through sign-in), then periodically to ensure the
+  // token hasn't expired
   useEffect(() => {
+    if (onLoginPage) return;
     checkAuth();
-  }, []);
-
-  // Periodically check auth status to ensure token hasn't expired
-  useEffect(() => {
     const interval = setInterval(checkAuth, 5 * 60 * 1000); // Check every 5 minutes
     return () => clearInterval(interval);
-  }, []);
+  }, [onLoginPage]);
 
-  const MAX_RETRIES = 2;
-  const RETRY_DELAY = 1000; // 1 second
-
-  const checkAuth = async (retryCount = 0) => {
+  const checkAuth = async () => {
     try {
       // Only proceed if we're not already checking auth
       if (isLoading) return;
@@ -85,13 +84,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.log("Auth check response:", authData);
 
       if (!authCheck.ok) {
-        // If token expired but we have refresh token, it will be handled by the check endpoint
-        if (authCheck.status === 401 && retryCount < MAX_RETRIES) {
-          // Wait before retry
-          await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY));
-          return checkAuth(retryCount + 1);
-        }
-
         setUser(null);
         if (shouldRedirectToLogin()) {
           router.replace("/login");
