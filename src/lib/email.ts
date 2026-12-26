@@ -2214,6 +2214,10 @@ export const generateInvoicePDF = async (
             paymentOption2Details: paymentDetails.paymentOption2Details,
             paymentOption3Title: paymentDetails.paymentOption3Title,
             paymentOption3Details: paymentDetails.paymentOption3Details,
+            paymentOption4Title: paymentDetails.paymentOption4Title,
+            paymentOption4Details: paymentDetails.paymentOption4Details,
+            paymentOption5Title: paymentDetails.paymentOption5Title,
+            paymentOption5Details: paymentDetails.paymentOption5Details,
           }
         : {}),
       // Per-invoice override wins over the global PaymentDetails default

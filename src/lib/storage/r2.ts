@@ -35,6 +35,7 @@ export const PDF_PREFIXES = {
   "expense-payment-receipt": "expense-payment-receipts/",
   "income-attachment": "income-attachments/",
   "reconciliation-attachment": "reconciliation-attachments/",
+  "payment-document": "payment-documents/",
 } as const;
 
 export type PdfPurpose = keyof typeof PDF_PREFIXES;
