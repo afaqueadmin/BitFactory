@@ -280,6 +280,14 @@ export default function RecurringInvoicesPage() {
             ))}
           </TableBody>
         </Table>
+        {recurringInvoices.length === 0 && (
+          <Typography
+            sx={{ ...ds.pageDescSx, textAlign: "center", py: 4 }}
+            role="status"
+          >
+            Nothing to show right now
+          </Typography>
+        )}
       </TableContainer>
 
       {selectedIds.length > 0 && (
