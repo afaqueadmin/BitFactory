@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { PrismaClientKnownRequestError } from "@prisma/client/runtime/library";
 import { generateTokens, verifyPendingTwoFactorToken } from "@/lib/jwt";
@@ -24,6 +24,19 @@ import {
   restrictionClaims,
 } from "@/lib/auth/staffAccessServer";
 
+/** The login id in the pending-2FA cookie, if it is genuine and unspent. */
+async function pendingLogin(token: string | undefined): Promise<string | null> {
+  if (!token) return null;
+  let loginId: string;
+  try {
+    ({ loginId } = await verifyPendingTwoFactorToken(token));
+  } catch {
+    return null;
+  }
+  // Outside the try: a database error is a 500, not an expired sign-in
+  return (await isTokenBlacklisted(token)) ? null : loginId;
+}
+
 export async function POST(req: NextRequest) {
   try {
     // Get request body
@@ -36,36 +49,32 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // The limit, the pending token and the account are looked up together to
+    // save round trips. Nothing about the last two is revealed, and no code is
+    // checked, unless the limit allows the request.
+    //
     // H-1: this endpoint is what actually gates a 2FA login, so it caps
     // code/backup-code guessing per account and per IP.
-    const limited = await enforceAuthRateLimit("2fa_validate", {
-      email,
-      ip: getClientIp(req.headers),
-    });
-    if (limited) return limited;
-
     // C-3: a 2FA/backup code only counts as the *second* factor. Require the
     // pending token /api/login set after a correct password, for this user.
     const pendingToken = req.cookies.get(PENDING_2FA_COOKIE)?.value;
-    let pendingLoginId: string | null = null;
-    if (pendingToken && !(await isTokenBlacklisted(pendingToken))) {
-      try {
-        pendingLoginId = (await verifyPendingTwoFactorToken(pendingToken))
-          .loginId;
-      } catch {
-        pendingLoginId = null;
-      }
-    }
+    const [limited, pendingLoginId, login] = await Promise.all([
+      enforceAuthRateLimit("2fa_validate", {
+        email,
+        ip: getClientIp(req.headers),
+      }),
+      pendingLogin(pendingToken),
+      // Excludes deleted accounts: the account may have been deleted after
+      // the password step.
+      findLoginByEmail(email),
+    ]);
+    if (limited) return limited;
     if (!pendingLoginId) {
       return NextResponse.json(
         { error: "Your sign-in has expired. Please log in again." },
         { status: 401 },
       );
     }
-
-    // Excludes deleted accounts: the account may have been deleted after the
-    // password step.
-    const login = await findLoginByEmail(email);
 
     // The password was verified for a different login than this email - on
     // another account, or the other login of this same account.
@@ -86,45 +95,17 @@ export async function POST(req: NextRequest) {
     const user = login.user;
     const twoFactorAuth = login.twoFactorAuth;
 
-    // Staff access rules. A refusal is only returned once the code is proven
-    // right (below), so it tells a guesser nothing.
-    const restriction = await restrictionClaims(user.id, user.role, {
-      viaBuiltInPasskey: false,
-    });
-
-    // Generate tokens with role
-    const { accessToken, refreshToken } = await generateTokens(
-      { userId: user.id, loginId: login.id, role: user.role },
-      { mfa: true, ...(restriction.ok ? restriction.claims : {}) },
-    );
-
-    // Determine redirect URL based on role
-    let redirectUrl: string;
-    switch (user.role) {
-      case "ADMIN":
-      case "SUPER_ADMIN":
-      case "ACCOUNTING":
-      case "STAFF":
-        redirectUrl = "/adminpanel";
-        break;
-      case "FRANCHISEE":
-        redirectUrl = "/franchise/dashboard";
-        break;
-      default:
-        redirectUrl = "/dashboard";
-    }
-
-    // Create response WITHOUT cookies yet (only returned on success, which
-    // also uses up the pending token).
-    const response = NextResponse.json({ success: true, redirectUrl });
-    clearPendingTwoFactorCookie(response);
-
     if (typeof token !== "string") {
       return NextResponse.json({ error: "Invalid token" }, { status: 400 });
     }
 
     // N-13: 30 wrong codes in 24 hours locks this step for the account.
-    const daily = await recordTwoFactorLoginAttempt(login.id);
+    // Staff access rules are read alongside. A refusal is only returned once
+    // the code is proven right (below), so it tells a guesser nothing.
+    const [daily, restriction] = await Promise.all([
+      recordTwoFactorLoginAttempt(login.id),
+      restrictionClaims(user.id, user.role, { viaBuiltInPasskey: false }),
+    ]);
     if (!daily.allowed) {
       if (daily.justLocked) {
         await notifySecurityChangeForLogin(
@@ -190,26 +171,61 @@ export async function POST(req: NextRequest) {
       return denied;
     }
 
-    // consumeBackupCode already stamped lastUsedAt when it removed the code.
-    if (totpVerified) {
-      await prisma.twoFactorAuth.update({
-        where: { loginId: login.id },
-        data: { lastUsedAt: new Date() },
-      });
-    }
-
-    await recordLogin(
-      login.id,
-      user.id,
-      usedBackupCode ? "2FA_BACKUP_CODE_USED" : "2FA_VERIFICATION_SUCCESS",
-      {
-        ipAddress: req.headers.get("x-forwarded-for") || "unknown",
-        userAgent: req.headers.get("user-agent") || "unknown",
-      },
+    // Generate tokens with role
+    const { accessToken, refreshToken } = await generateTokens(
+      { userId: user.id, loginId: login.id, role: user.role },
+      { mfa: true, ...restriction.claims },
     );
 
-    await clearAuthRateLimitForEmail("2fa_validate", email);
-    await clearTwoFactorLoginAttempts(login.id);
+    // Determine redirect URL based on role
+    let redirectUrl: string;
+    switch (user.role) {
+      case "ADMIN":
+      case "SUPER_ADMIN":
+      case "ACCOUNTING":
+      case "STAFF":
+        redirectUrl = "/adminpanel";
+        break;
+      case "FRANCHISEE":
+        redirectUrl = "/franchise/dashboard";
+        break;
+      default:
+        redirectUrl = "/dashboard";
+    }
+
+    // Success also uses up the pending token.
+    const response = NextResponse.json({ success: true, redirectUrl });
+    clearPendingTwoFactorCookie(response);
+
+    // Bookkeeping the person needn't wait for: it runs after the response.
+    const client = {
+      ipAddress: req.headers.get("x-forwarded-for") || "unknown",
+      userAgent: req.headers.get("user-agent") || "unknown",
+    };
+    after(async () => {
+      const results = await Promise.allSettled([
+        // consumeBackupCode already stamped lastUsedAt when it removed a code
+        totpVerified
+          ? prisma.twoFactorAuth.update({
+              where: { loginId: login.id },
+              data: { lastUsedAt: new Date() },
+            })
+          : null,
+        recordLogin(
+          login.id,
+          user.id,
+          usedBackupCode ? "2FA_BACKUP_CODE_USED" : "2FA_VERIFICATION_SUCCESS",
+          client,
+        ),
+        clearAuthRateLimitForEmail("2fa_validate", email),
+        clearTwoFactorLoginAttempts(login.id),
+      ]);
+      for (const result of results) {
+        if (result.status === "rejected") {
+          console.error("2FA sign-in bookkeeping failed:", result.reason);
+        }
+      }
+    });
 
     // Verified, now set cookies
     response.cookies.set("token", accessToken, {
