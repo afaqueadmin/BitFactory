@@ -94,7 +94,8 @@ export async function recordLogin(
   type: string,
   { ipAddress, userAgent }: { ipAddress: string; userAgent: string },
 ): Promise<string | null> {
-  try {
+  // The two writes are independent, so they run together
+  const activity = (async () => {
     await prisma.$transaction([
       prisma.userActivity.create({
         data: { userId, loginId, type, ipAddress, userAgent },
@@ -104,9 +105,7 @@ export async function recordLogin(
         data: { lastLoginAt: new Date() },
       }),
     ]);
-  } catch (e) {
-    console.error("Failed to log login activity:", e);
-  }
+  })().catch((e) => console.error("Failed to log login activity:", e));
   try {
     const session = await prisma.userSession.create({
       data: { userId, loginId, ipAddress, userAgent },
@@ -115,6 +114,8 @@ export async function recordLogin(
   } catch (e) {
     console.error("Failed to create user session:", e);
     return null;
+  } finally {
+    await activity;
   }
 }
 

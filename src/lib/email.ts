@@ -3,9 +3,6 @@ import { withEmailSafety } from "@/lib/emailSafety";
 import { maskWalletAddress } from "@/lib/walletCrypto";
 import { readFileSync } from "fs";
 import { join } from "path";
-import puppeteerCore from "puppeteer-core";
-import puppeteer from "puppeteer";
-import chromium from "@sparticuz/chromium-min";
 import {
   formatBillingMonthLong,
   formatBillingMonthRange,
@@ -1526,7 +1523,14 @@ export const sendInvoiceEmailWithPDF = async (
 export const launchPdfBrowser = async () => {
   // 🔑 Required for PDFs (typings are wrong, runtime is correct)
   // await (chromium as unknown as { fonts: () => Promise<void> }).fonts();
+  // Imported here, not at the top: they take a few hundred ms to load, and
+  // most routes that import this file (sign-in included) never make a PDF.
   if (process.env.NODE_ENV === "production") {
+    const [{ default: puppeteerCore }, { default: chromium }] =
+      await Promise.all([
+        import("puppeteer-core"),
+        import("@sparticuz/chromium-min"),
+      ]);
     // The pack must match the installed @sparticuz/chromium-min version: an
     // older Chromium crashes under this puppeteer-core as soon as a page is
     // opened in a new browser context (Target.createTarget: Target closed).
@@ -1541,6 +1545,7 @@ export const launchPdfBrowser = async () => {
       ),
     });
   }
+  const { default: puppeteer } = await import("puppeteer");
   return puppeteer.launch({
     headless: true,
     args: ["--no-sandbox", "--disable-setuid-sandbox"],

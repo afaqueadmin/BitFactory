@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { compare } from "bcrypt";
 import {
   generateTokens,
@@ -70,20 +70,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // H-1: per-email and per-IP attempt limits. Counted before the account
-    // lookup, so the response is the same whether or not the email exists.
-    const limited = await enforceAuthRateLimit("login", {
-      email,
-      ip: getClientIp(request.headers),
-    });
-    if (limited) return limited;
+    // H-1: per-email and per-IP attempt limits. Applied before the account
+    // result is used, so the response is the same whether or not the email
+    // exists. The lookup runs alongside to save a round trip; no password is
+    // checked unless the limit allows the request.
 
     // Match the exact login by canonical email (M-4) - case-insensitive,
     // dots significant. No dot-stripping: it can route login to the wrong
     // account when multiple emails normalize to the same value. An account
     // can have more than one login; the password and 2FA checked below are
     // this login's own.
-    const login = await findLoginByEmail(email);
+    const [limited, login] = await Promise.all([
+      enforceAuthRateLimit("login", {
+        email,
+        ip: getClientIp(request.headers),
+      }),
+      findLoginByEmail(email),
+    ]);
+    if (limited) return limited;
 
     if (!login) {
       // N-12: spend the same bcrypt time as a real password check, so the
@@ -94,6 +98,15 @@ export async function POST(request: NextRequest) {
         { status: 401 },
       );
     }
+
+    // Staff access rules are read while bcrypt runs. The answer is only used
+    // once the password is proven.
+    const restrictionCheck = restrictionClaims(login.user.id, login.user.role, {
+      viaBuiltInPasskey: false,
+    });
+    // A wrong password returns without awaiting it; don't leave a rejection
+    // unhandled. A right one still sees the failure when it awaits below.
+    restrictionCheck.catch(() => {});
 
     // Check password with timing attack protection
     let isPasswordValid = false;
@@ -115,7 +128,8 @@ export async function POST(request: NextRequest) {
     }
 
     // Correct password: only failed attempts should count toward a lockout.
-    await clearAuthRateLimitForEmail("login", email);
+    // Cleared after the response: nobody needs to wait for it.
+    after(() => clearAuthRateLimitForEmail("login", email));
 
     const user = login.user;
     const subject = { userId: user.id, loginId: login.id, role: user.role };
@@ -123,9 +137,7 @@ export async function POST(request: NextRequest) {
     // Staff access rules: refused here (password proven, so this tells a
     // guesser nothing) rather than after a 2FA code is typed for nothing.
     // The 2FA routes check again, since time passes in between.
-    const restriction = await restrictionClaims(user.id, user.role, {
-      viaBuiltInPasskey: false,
-    });
+    const restriction = await restrictionCheck;
     if (!restriction.ok) {
       await reportBlock(user, login.id, restriction.code, request.headers);
       return accessDeniedResponse(restriction.code);
