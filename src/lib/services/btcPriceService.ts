@@ -26,6 +26,9 @@ export interface Btc24hStats {
   source: string;
 }
 
+const BINANCE_VISION_API = "https://data-api.binance.vision/api/v3/";
+const BINANCE_GLOBAL_API = "https://api.binance.com/api/v3/";
+const BINANCE_US_API = "https://api.binance.us/api/v3/";
 const TIMEOUT_MS = 5000;
 
 async function fetchWithTimeout(
@@ -52,7 +55,7 @@ export async function fetchLiveBtcPrice(): Promise<BtcPrice> {
   // Provider 1: Binance Vision Public Mirror (Not geo-blocked in US)
   try {
     const res = await fetchWithTimeout(
-      "https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT",
+      `${BINANCE_VISION_API}ticker/price?symbol=BTCUSDT`,
     );
     if (res.ok) {
       const data = await res.json();
@@ -68,7 +71,7 @@ export async function fetchLiveBtcPrice(): Promise<BtcPrice> {
   // Provider 2: Binance Global
   try {
     const res = await fetchWithTimeout(
-      "https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT",
+      `${BINANCE_GLOBAL_API}ticker/price?symbol=BTCUSDT`,
     );
     if (res.ok) {
       const data = await res.json();
@@ -84,7 +87,7 @@ export async function fetchLiveBtcPrice(): Promise<BtcPrice> {
   // Provider 3: Binance US
   try {
     const res = await fetchWithTimeout(
-      "https://api.binance.us/api/v3/ticker/price?symbol=BTCUSDT",
+      `${BINANCE_US_API}ticker/price?symbol=BTCUSDT`,
     );
     if (res.ok) {
       const data = await res.json();
@@ -187,15 +190,15 @@ export async function fetchLiveBtcPrice(): Promise<BtcPrice> {
 export async function fetchLiveBtc24hStats(): Promise<Btc24hStats> {
   const endpoints = [
     {
-      url: "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT",
+      url: `${BINANCE_VISION_API}ticker/24hr?symbol=BTCUSDT`,
       source: "binance-vision",
     },
     {
-      url: "https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT",
+      url: `${BINANCE_GLOBAL_API}ticker/24hr?symbol=BTCUSDT`,
       source: "binance-global",
     },
     {
-      url: "https://api.binance.us/api/v3/ticker/24hr?symbol=BTCUSDT",
+      url: `${BINANCE_US_API}ticker/24hr?symbol=BTCUSDT`,
       source: "binance-us",
     },
   ];
@@ -246,9 +249,9 @@ export async function fetchLiveBtc24hStats(): Promise<Btc24hStats> {
  */
 export async function fetchLiveBtcKlines(interval: string, limit: number) {
   const endpoints = [
-    `https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`,
-    `https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`,
-    `https://api.binance.us/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`,
+    `${BINANCE_VISION_API}klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`,
+    `${BINANCE_GLOBAL_API}klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`,
+    `${BINANCE_US_API}klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`,
   ];
 
   for (const url of endpoints) {
