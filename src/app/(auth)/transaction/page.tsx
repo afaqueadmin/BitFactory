@@ -41,6 +41,8 @@ import StatCard from "@/components/daylight/StatCard";
 import Segmented, { SegmentedOption } from "@/components/daylight/Segmented";
 import PillTab from "@/components/daylight/PillTab";
 import { MQ, RADIUS_CARD, useDaylight } from "@/lib/daylight";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
+import { DataAsOf } from "@/components/portal/ui";
 
 interface Transaction {
   pool: "Luxor" | "Braiins";
@@ -116,6 +118,12 @@ const PRESET_RANGES: { id: "10d" | "20d" | "30d" | "all"; label: string }[] = [
   { id: "all", label: "All time" },
 ];
 
+/** "mining_revenue" -> "Mining revenue" */
+const categoryLabel = (category: string) => {
+  const words = (category ?? "").replace(/_/g, " ").toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
 export default function TransactionPage() {
   const { d, fonts } = useDaylight();
   const { user } = useUser();
@@ -137,6 +145,7 @@ export default function TransactionPage() {
   const [isExporting, setIsExporting] = useState(false);
 
   const [data, setData] = useState<TransactionResponse | null>(null);
+  const [loadedAt, setLoadedAt] = useState<number>();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -181,6 +190,7 @@ export default function TransactionPage() {
 
       const txData: TransactionResponse = await response.json();
       setData(txData);
+      setLoadedAt(Date.now());
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Unknown error";
       console.error("[Transaction Page] Error fetching transactions:", err);
@@ -411,6 +421,7 @@ export default function TransactionPage() {
           >
             Every credit and debit recorded across your pools.
           </Typography>
+          <DataAsOf at={loadedAt} />
         </Box>
 
         <Segmented
@@ -627,12 +638,7 @@ export default function TransactionPage() {
       >
         <TableContainer>
           {isLoading ? (
-            <Box sx={{ p: 4, textAlign: "center" }}>
-              <CircularProgress sx={{ color: d.action }} />
-              <Typography sx={{ mt: 2, fontSize: 13, color: d.muted }}>
-                Loading transactions...
-              </Typography>
-            </Box>
+            <LoadingBlock rows={8} />
           ) : filteredTransactions.length === 0 ? (
             <Box sx={{ p: 4, textAlign: "center" }}>
               <Typography sx={{ fontSize: 13, color: d.muted }}>
@@ -746,7 +752,7 @@ export default function TransactionPage() {
                         py: { xs: 1, sm: 1.5 },
                       }}
                     >
-                      {tx.transaction_category}
+                      {categoryLabel(tx.transaction_category)}
                     </TableCell>
                     <TableCell sx={{ py: { xs: 1, sm: 1.5 } }}>
                       <Chip
@@ -856,9 +862,9 @@ export default function TransactionPage() {
                   borderRadius: "8px",
                 },
                 "& .MuiPaginationItem-root.Mui-selected": {
-                  bgcolor: d.action,
+                  bgcolor: d.fill,
                   color: "#fff",
-                  "&:hover": { bgcolor: d.actionHover },
+                  "&:hover": { bgcolor: d.fillHover },
                 },
               }}
             />

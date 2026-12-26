@@ -14,7 +14,6 @@ import {
   Alert,
   Box,
   Button,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -33,6 +32,7 @@ import {
 import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
 import { useStepUp } from "@/components/StepUpDialog";
 import { formatBtc, formatMonth } from "@/lib/guilds/format";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
 
 interface GuildView {
   guild: { id: string; name: string };
@@ -196,11 +196,7 @@ export default function GuildPage() {
   };
 
   if (loading) {
-    return (
-      <Box sx={{ display: "grid", placeItems: "center", py: 8 }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <LoadingBlock shape="page" />;
   }
   if (!view) {
     return <Alert severity="error">{error ?? "You're not in a guild"}</Alert>;

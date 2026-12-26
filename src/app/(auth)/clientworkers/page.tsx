@@ -18,7 +18,6 @@ import {
   Box,
   Container,
   Typography,
-  CircularProgress,
   Alert,
   Paper,
   Button,
@@ -41,10 +40,11 @@ import SearchIcon from "@mui/icons-material/Search";
 import StorageIcon from "@mui/icons-material/Storage";
 import SpeedIcon from "@mui/icons-material/Speed";
 import ElectricBoltIcon from "@mui/icons-material/ElectricBolt";
-import GradientStatCard from "@/components/GradientStatCard";
+import StatCard from "@/components/daylight/StatCard";
 import { WorkersResponse } from "@/lib/luxor";
 import { useSubaccountFilter } from "@/lib/contexts/subaccountFilter-context";
 import { dedupeWorkers, workerNameKey } from "@/lib/luxorWorkerDedupe";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
 
 /**
  * Response structure from the /api/luxor proxy route
@@ -252,25 +252,11 @@ export default function WorkersPage() {
   // ============================================================================
 
   if (state.loading && !state.workers) {
-    return (
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          minHeight: "100vh",
-        }}
-      >
-        <CircularProgress />
-      </Box>
-    );
+    return <LoadingBlock shape="page" />;
   }
 
   return (
-    <Box
-      component="main"
-      sx={{ py: 4, backgroundColor: "background.default", minHeight: "100vh" }}
-    >
+    <Box>
       <Container maxWidth="xl">
         {/* Page Header */}
         <Box
@@ -331,37 +317,37 @@ export default function WorkersPage() {
             }}
           >
             <Box>
-              <GradientStatCard
+              <StatCard
                 title="Total Active"
                 value={String(activeCount)}
-                gradient="linear-gradient(135deg, #00C6FF 0%, #0072FF 100%)"
+                tone="sky"
                 icon={<StorageIcon fontSize="small" />}
               />
             </Box>
 
             <Box>
-              <GradientStatCard
+              <StatCard
                 title="Total Inactive"
                 value={String(inactiveCount)}
-                gradient="linear-gradient(135deg, #FF6B6B 0%, #FF5252 100%)"
+                tone="sky"
                 icon={<StorageIcon fontSize="small" />}
               />
             </Box>
 
             <Box>
-              <GradientStatCard
+              <StatCard
                 title="Currency"
                 value={state.workers.currency_type}
-                gradient="linear-gradient(135deg, #FFB300 0%, #FFCA28 100%)"
+                tone="sky"
                 icon={<ElectricBoltIcon fontSize="small" />}
               />
             </Box>
 
             <Box>
-              <GradientStatCard
+              <StatCard
                 title="Total Workers"
                 value={String(distinctWorkers.length)}
-                gradient="linear-gradient(135deg, #2196F3 0%, #21CBF3 100%)"
+                tone="sky"
                 icon={<SpeedIcon fontSize="small" />}
               />
             </Box>

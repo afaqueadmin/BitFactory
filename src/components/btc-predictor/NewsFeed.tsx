@@ -1,10 +1,11 @@
 "use client";
 
 import React from "react";
-import { Box, Typography, CircularProgress, Alert, Link } from "@mui/material";
+import { Box, Typography, Alert, Link } from "@mui/material";
 import { formatDistanceToNow } from "date-fns";
 import { NewsArticle } from "@/hooks/useBtcNews";
 import { useDaylight } from "@/lib/daylight";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
 
 interface NewsFeedProps {
   articles: NewsArticle[];
@@ -20,11 +21,7 @@ export default function NewsFeed({
   const { d, fonts } = useDaylight();
 
   if (isLoading) {
-    return (
-      <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-        <CircularProgress size={28} sx={{ color: d.action }} />
-      </Box>
-    );
+    return <LoadingBlock rows={4} />;
   }
 
   if (isError || articles.length === 0) {

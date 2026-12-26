@@ -1,48 +1,71 @@
-// src/app/(auth)/dashboard/page.tsx
 "use client";
 
-/**
- * Dashboard page (authenticated) - BitFactory Daylight theme (v1.3)
- *
- * Composes:
- * - DashboardHeader (Daylight variant)
- * - Four Daylight KPI StatCards (balance, daily cost, days left, monthly cost)
- * - Mining Performance chart card (MiningEarningsChart, Daylight variant)
- * - FactoryStatusCard (worker health + per-pool breakdown)
- *
- * Layout (guide §6 / §7):
- * - Max content width 1600px (page padding is set by the (auth) layout)
- * - KPI row: 4 columns, 2 columns below 960px
- * - Chart + status side by side, stacked below 960px
- */
+/** Client Home page. The route stays /dashboard; clients see "Home". */
 
 import React from "react";
+import Link from "next/link";
 import {
   Box,
+  ButtonBase,
+  IconButton,
+  Skeleton,
+  Tooltip,
   Typography,
-  CircularProgress,
-  Alert,
-  useTheme,
   useMediaQuery,
+  useTheme,
 } from "@mui/material";
+import MemoryOutlinedIcon from "@mui/icons-material/MemoryOutlined";
+import SpeedOutlinedIcon from "@mui/icons-material/SpeedOutlined";
+import BoltOutlinedIcon from "@mui/icons-material/BoltOutlined";
+import ScheduleOutlinedIcon from "@mui/icons-material/ScheduleOutlined";
+import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
+import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
+import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
 import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
-import PaidOutlinedIcon from "@mui/icons-material/PaidOutlined";
-import HourglassBottomOutlinedIcon from "@mui/icons-material/HourglassBottomOutlined";
-import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
-import MonetizationOnOutlinedIcon from "@mui/icons-material/MonetizationOnOutlined";
-import DashboardHeader from "@/components/DashboardHeader";
-import SimulationRequestCard from "@/components/daylight/SimulationRequestCard";
-import FactoryStatusCard from "@/components/daylight/FactoryStatusCard";
-import StatCard from "@/components/daylight/StatCard";
-import Segmented from "@/components/daylight/Segmented";
-import PillTab from "@/components/daylight/PillTab";
+import ConfirmationNumberOutlinedIcon from "@mui/icons-material/ConfirmationNumberOutlined";
+import SavingsOutlinedIcon from "@mui/icons-material/SavingsOutlined";
+import CurrencyBitcoinRoundedIcon from "@mui/icons-material/CurrencyBitcoinRounded";
+import ShowChartOutlinedIcon from "@mui/icons-material/ShowChartOutlined";
+import BtcPriceLabel from "@/components/BtcPriceLabel";
 import MiningEarningsChart from "@/components/MiningEarningsChart";
-import { useUser } from "@/lib/hooks/useUser";
+import PillTab from "@/components/daylight/PillTab";
+import Segmented from "@/components/daylight/Segmented";
+import SimulationRequestCard from "@/components/daylight/SimulationRequestCard";
+import BlockChain from "@/components/portal/BlockChain";
+import HeroBalanceCard from "@/components/portal/HeroBalanceCard";
+import ScrambleText from "@/components/portal/ScrambleText";
+import {
+  BigNumber,
+  Card,
+  DataAsOf,
+  EmptyState,
+  ErrorState,
+  MetricCard,
+  PageHeader,
+  PrimaryButton,
+  QuietButton,
+  SectionLabel,
+  StatusPill,
+} from "@/components/portal/ui";
 import { useBitcoinLivePrice } from "@/components/useBitcoinLivePrice";
-import { formatValue } from "@/lib/helpers/formatValue";
-import { getDaysInCurrentMonth } from "@/lib/helpers/getDaysInCurrentMonth";
 import { useSubaccountFilter } from "@/lib/contexts/subaccountFilter-context";
-import { MQ, RADIUS_CARD, useDaylight } from "@/lib/daylight";
+import { INVOICE_STATUS_LABELS } from "@/lib/constants/accounting";
+import { isReadOnlyRole } from "@/lib/customerRoles";
+import { focusRing, useDaylight } from "@/lib/daylight";
+import { formatValue } from "@/lib/helpers/formatValue";
+import { useUser } from "@/lib/hooks/useUser";
+import { formatKw, hashrateParts } from "@/lib/portal/format";
+import {
+  useBalance,
+  useDailyCosts,
+  useEarnings,
+  useMined30d,
+  useMinersSummary,
+  useRecentInvoices,
+  useWorkersStats,
+} from "@/lib/portal/hooks";
+import { invoiceTone } from "@/lib/portal/invoiceTone";
+import { nameGradient } from "@/lib/portal/theme";
 
 type ChartMode = "total" | "luxor" | "braiins" | "sideBySide";
 type Granularity = "daily" | "monthly";
@@ -56,584 +79,307 @@ const GRANULARITY_OPTIONS = [
   },
 ];
 
-export default function DashboardPage() {
-  const { loading, error } = useUser();
-  const { queryParam: subaccountsParam } = useSubaccountFilter();
-  const theme = useTheme();
-  const { d, darkMode, fonts } = useDaylight();
-  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
-  const [balance, setBalance] = React.useState<number>(0);
-  const [balanceLoading, setBalanceLoading] = React.useState(true);
-  const [dailyCost, setDailyCost] = React.useState<number>(0);
-  const [dailyCostLoading, setDailyCostLoading] = React.useState(true);
-  const [totalEarningsBtc, setTotalEarningsBtc] = React.useState<number>(0);
-  const [totalEarningsLoading, setTotalEarningsLoading] = React.useState(true);
-  const [minersSummary, setMinersSummary] = React.useState<{
-    activePoolNames: string[];
-    pools: {
-      luxor: { miners: number };
-      braiins: { miners: number };
-    };
-  }>({
-    activePoolNames: [],
-    pools: {
-      luxor: { miners: 0 },
-      braiins: { miners: 0 },
-    },
-  });
-  const [minersSummaryLoading, setMinersSummaryLoading] = React.useState(true);
+export default function HomePage() {
+  const { user, loading: userLoading, error: userError } = useUser();
+  const { queryParam: subaccounts } = useSubaccountFilter();
+  const { d, darkMode } = useDaylight();
+  const isMobile = useMediaQuery(useTheme().breakpoints.down("sm"));
 
-  // Workers stats state
-  const [workersStats, setWorkersStats] = React.useState<{
-    activeWorkers: number;
-    inactiveWorkers: number;
-    activePoolNames: string[];
-    poolBreakdown?: {
-      luxor: { activeWorkers: number; inactiveWorkers: number };
-      braiins: { activeWorkers: number; inactiveWorkers: number };
-    };
-  }>({
-    activeWorkers: 0,
-    inactiveWorkers: 0,
-    activePoolNames: [],
-  });
-  const [workersLoading, setWorkersLoading] = React.useState(true);
-  const [workersError, setWorkersError] = React.useState<string | null>(null);
+  const balance = useBalance();
+  const costs = useDailyCosts();
+  const workers = useWorkersStats(subaccounts);
+  const summary = useMinersSummary(subaccounts);
+  const earnings = useEarnings(subaccounts);
+  const mined30d = useMined30d();
 
-  // Chart view mode state
   const [chartMode, setChartMode] = React.useState<ChartMode>("total");
-
-  // Mining Performance chart granularity: daily (last 31 days) or monthly
-  // (every fully-closed calendar month since data began).
   const [granularity, setGranularity] = React.useState<Granularity>("daily");
 
   const { btcLiveData } = useBitcoinLivePrice();
-  const btcPriceUsd = btcLiveData?.price
-    ? typeof btcLiveData.price === "string"
-      ? parseFloat(btcLiveData.price)
-      : btcLiveData.price
-    : null;
+  const btcPrice = btcLiveData?.price ? Number(btcLiveData.price) : null;
 
-  const totalEarningsUsd = React.useMemo(() => {
-    if (totalEarningsLoading || !btcPriceUsd) return 0;
-    return totalEarningsBtc * btcPriceUsd;
-  }, [totalEarningsBtc, totalEarningsLoading, btcPriceUsd]);
+  const pools = workers.data?.activePoolNames ?? [];
+  const effectiveMode: ChartMode =
+    (chartMode === "luxor" && !pools.includes("Luxor")) ||
+    (chartMode === "braiins" && !pools.includes("Braiins"))
+      ? "total"
+      : chartMode;
 
-  const estimatedMonthlyCost = React.useMemo(() => {
-    if (dailyCostLoading) return 0;
-    return dailyCost * getDaysInCurrentMonth();
-  }, [dailyCost, dailyCostLoading]);
-
-  const daysLeft = React.useMemo(() => {
-    if (balanceLoading || dailyCostLoading) return 0;
-    if (dailyCost === 0) return "∞";
-    return Number(
-      formatValue(balance / dailyCost, "number", { maximumFractionDigits: 0 }),
-    );
-  }, [balance, balanceLoading, dailyCost, dailyCostLoading]);
-
-  // Fetch balance on component mount
-  React.useEffect(() => {
-    const fetchBalance = async () => {
-      try {
-        setBalanceLoading(true);
-        const response = await fetch("/api/user/balance", {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        });
-
-        if (!response.ok) {
-          console.error("Failed to fetch balance");
-          setBalance(0);
-          return;
-        }
-
-        const data = await response.json();
-        setBalance(data.balance || 0);
-      } catch (err) {
-        console.error("Error fetching balance:", err);
-        setBalance(0);
-      } finally {
-        setBalanceLoading(false);
-      }
-    };
-
-    fetchBalance();
-  }, []);
-
-  // Fetch daily costs on component mount
-  React.useEffect(() => {
-    const fetchDailyCosts = async () => {
-      try {
-        setDailyCostLoading(true);
-        const response = await fetch("/api/miners/daily-costs", {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        });
-
-        if (!response.ok) {
-          console.error("Failed to fetch daily costs");
-          setDailyCost(0);
-          return;
-        }
-
-        const data = await response.json();
-        setDailyCost(data.totalDailyCost || 0);
-      } catch (err) {
-        console.error("Error fetching daily costs:", err);
-        setDailyCost(0);
-      } finally {
-        setDailyCostLoading(false);
-      }
-    };
-
-    fetchDailyCosts();
-  }, []);
-
-  // Fetch total (lifetime) earnings on component mount / subaccount change
-  React.useEffect(() => {
-    const fetchTotalEarnings = async () => {
-      try {
-        setTotalEarningsLoading(true);
-        const response = await fetch(
-          `/api/wallet/earnings-summary?subaccounts=${subaccountsParam}`,
-        );
-
-        if (!response.ok) {
-          console.error("Failed to fetch earnings summary");
-          setTotalEarningsBtc(0);
-          return;
-        }
-
-        const data = await response.json();
-        setTotalEarningsBtc(data.totalEarnings?.btc || 0);
-      } catch (err) {
-        console.error("Error fetching earnings summary:", err);
-        setTotalEarningsBtc(0);
-      } finally {
-        setTotalEarningsLoading(false);
-      }
-    };
-
-    fetchTotalEarnings();
-  }, [subaccountsParam]);
-
-  // Fetch workers stats on component mount
-  React.useEffect(() => {
-    const fetchWorkersStats = async () => {
-      try {
-        setWorkersLoading(true);
-        setWorkersError(null);
-
-        const response = await fetch(
-          `/api/workers/stats?subaccounts=${subaccountsParam}`,
-          {
-            method: "GET",
-            headers: {
-              "Content-Type": "application/json",
-            },
-          },
-        );
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error || "Failed to fetch workers stats");
-        }
-
-        if (data.success) {
-          setWorkersStats({
-            activeWorkers: data.data.activeWorkers || 0,
-            inactiveWorkers: data.data.inactiveWorkers || 0,
-            activePoolNames: data.data.activePoolNames || [],
-            poolBreakdown: data.data.poolBreakdown,
-          });
-          // Reset chart mode if not applicable
-          if (
-            data.data.activePoolNames &&
-            !data.data.activePoolNames.includes("Luxor") &&
-            chartMode === "luxor"
-          ) {
-            setChartMode("total");
-          }
-          if (
-            data.data.activePoolNames &&
-            !data.data.activePoolNames.includes("Braiins") &&
-            chartMode === "braiins"
-          ) {
-            setChartMode("total");
-          }
-        } else {
-          throw new Error(data.error || "Failed to fetch workers");
-        }
-      } catch (err) {
-        console.error("Error fetching workers stats:", err);
-        setWorkersError(
-          err instanceof Error ? err.message : "Failed to fetch workers",
-        );
-        setWorkersStats({
-          activeWorkers: 0,
-          inactiveWorkers: 0,
-          activePoolNames: [],
-        });
-      } finally {
-        setWorkersLoading(false);
-      }
-    };
-
-    fetchWorkersStats();
-  }, [subaccountsParam]);
-
-  // Fetch miner summary counts on component mount
-  React.useEffect(() => {
-    const fetchMinersSummary = async () => {
-      try {
-        setMinersSummaryLoading(true);
-
-        const response = await fetch(
-          `/api/miners/summary?subaccounts=${subaccountsParam}`,
-          {
-            method: "GET",
-            headers: {
-              "Content-Type": "application/json",
-            },
-          },
-        );
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error || "Failed to fetch miners summary");
-        }
-
-        if (data.success) {
-          setMinersSummary({
-            activePoolNames: data.data.activePoolNames || [],
-            pools: {
-              luxor: { miners: data.data.pools?.luxor?.miners || 0 },
-              braiins: { miners: data.data.pools?.braiins?.miners || 0 },
-            },
-          });
-        }
-      } catch (err) {
-        console.error("Error fetching miners summary:", err);
-        setMinersSummary({
-          activePoolNames: [],
-          pools: {
-            luxor: { miners: 0 },
-            braiins: { miners: 0 },
-          },
-        });
-      } finally {
-        setMinersSummaryLoading(false);
-      }
-    };
-
-    fetchMinersSummary();
-  }, [subaccountsParam]);
-
-  const hosted = {
-    runningCount: workersStats.activeWorkers,
-    errorCount: workersStats.inactiveWorkers,
-  };
-
-  const showTotalMinersHeading =
-    minersSummary.activePoolNames.includes("Luxor") &&
-    minersSummary.activePoolNames.includes("Braiins");
-
-  const combinedMinerCount =
-    minersSummary.pools.luxor.miners + minersSummary.pools.braiins.miners;
-
-  const marketplace = {
-    runningCount: 0,
-    comingSoon: true,
-  };
-
-  const handleRefreshWorkers = async () => {
-    try {
-      setWorkersLoading(true);
-      setWorkersError(null);
-
-      const response = await fetch(
-        `/api/workers/stats?subaccounts=${subaccountsParam}`,
-        {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        },
-      );
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch workers stats");
-      }
-
-      const data = await response.json();
-
-      if (data.success) {
-        setWorkersStats({
-          activeWorkers: data.data.activeWorkers || 0,
-          inactiveWorkers: data.data.inactiveWorkers || 0,
-          activePoolNames: data.data.activePoolNames || [],
-          poolBreakdown: data.data.poolBreakdown,
-        });
-        // Reset chart mode if not applicable
-        if (
-          data.data.activePoolNames &&
-          !data.data.activePoolNames.includes("Luxor") &&
-          chartMode === "luxor"
-        ) {
-          setChartMode("total");
-        }
-        if (
-          data.data.activePoolNames &&
-          !data.data.activePoolNames.includes("Braiins") &&
-          chartMode === "braiins"
-        ) {
-          setChartMode("total");
-        }
-      } else {
-        throw new Error(data.error || "Failed to fetch workers");
-      }
-    } catch (err) {
-      console.error("Error refreshing workers stats:", err);
-      setWorkersError(
-        err instanceof Error ? err.message : "Failed to refresh workers",
-      );
-    } finally {
-      setWorkersLoading(false);
-    }
-  };
-
-  if (loading) {
+  if (userError) {
     return (
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          height: "100vh",
-        }}
-      >
-        <CircularProgress />
-      </Box>
+      <Card>
+        <ErrorState message={userError} />
+      </Card>
     );
   }
 
-  if (error) {
-    return (
-      <Box sx={{ p: 2 }}>
-        <Alert severity="error">{error}</Alert>
-      </Box>
-    );
-  }
+  const firstName = user?.name?.trim().split(/\s+/)[0] || "there";
+  const canUseSupport = !isReadOnlyRole(user?.role);
+  const online = workers.data?.activeWorkers ?? 0;
+  const offline = workers.data?.inactiveWorkers ?? 0;
+  const hashrate = hashrateParts(summary.data?.totalHashrate ?? 0);
+  const servicePower = (costs.data?.miners ?? [])
+    .filter((m) => m.status === "AUTO")
+    .reduce((sum, m) => sum + Number(m.powerUsage || 0), 0);
+  // Braiins publishes no uptime or hashprice, so only Luxor
+  // accounts have these figures.
+  const hasLuxor = !!summary.data?.activePoolNames.includes("Luxor");
 
-  const statsLoading = balanceLoading || dailyCostLoading;
+  const live = [workers, summary, costs, balance, earnings, mined30d];
+  const usd = (btc?: number) =>
+    btc !== undefined && btcPrice
+      ? `≈ ${formatValue(btc * btcPrice, "currency")}`
+      : undefined;
+  const refreshing = live.some((q) => q.isFetching);
+  const stamps = [workers, summary, earnings, mined30d]
+    .map((q) => q.dataUpdatedAt)
+    .filter(Boolean);
+  const moneyStamps = [balance, costs, earnings]
+    .map((q) => q.dataUpdatedAt)
+    .filter(Boolean);
 
   return (
-    <Box
-      sx={{
-        maxWidth: 1600,
-        mx: "auto",
-        fontFamily: fonts.body,
-        color: d.text,
-      }}
-    >
-      {/* Page heading */}
-      <DashboardHeader daylight />
+    <Box sx={{ maxWidth: 1480, mx: "auto" }}>
+      <PageHeader
+        compact
+        title={
+          userLoading ? (
+            <Skeleton width={300} />
+          ) : (
+            <>
+              Welcome back,{" "}
+              <Box
+                component="span"
+                sx={{
+                  position: "relative",
+                  backgroundImage: nameGradient(darkMode),
+                  backgroundClip: "text",
+                  WebkitBackgroundClip: "text",
+                  color: "transparent",
+                  overflowWrap: "anywhere",
+                }}
+              >
+                <ScrambleText text={firstName} onceKey="home" />
+              </Box>
+            </>
+          )
+        }
+        subtitle="Here’s how your mining operation is doing today."
+        actions={<BtcPriceLabel daylight />}
+      />
 
-      {/* Potential Customers only: request a simulated account. */}
       <SimulationRequestCard />
 
-      {/* Total Earning hero (guide §5 gradient area, mirrors the Wallet
-          page's Total Earnings hero: big USD headline, BTC underneath). */}
+      <HeroBalanceCard
+        balance={balance.data}
+        dailyCost={costs.data?.totalDailyCost}
+        lifetimeBtc={earnings.data?.lifetime}
+        btcPrice={btcPrice}
+        loading={balance.isLoading || costs.isLoading || earnings.isLoading}
+        dataAsOf={moneyStamps.length ? Math.min(...moneyStamps) : undefined}
+        action={
+          <PrimaryButton href="/invoices" endIcon={<ArrowForwardRoundedIcon />}>
+            View invoices
+          </PrimaryButton>
+        }
+      />
+
       <Box
         sx={{
           display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
           justifyContent: "space-between",
-          gap: "20px",
-          p: { xs: "16px 18px", sm: "18px 26px" },
-          mb: { xs: "14px", sm: "18px" },
-          borderRadius: RADIUS_CARD,
-          background: darkMode
-            ? d.mint
-            : "linear-gradient(110deg, #EDF8FF, #F0FAF6)",
-          border: `1px solid ${darkMode ? d.borderMint : "#D7EAF3"}`,
-          boxShadow: d.shadow,
+          alignItems: "center",
+          gap: 2,
+          mt: { xs: "14px", md: "10px" },
+          mb: "6px",
         }}
       >
-        <Box>
-          <Typography sx={{ fontSize: 12, color: d.muted }}>
-            Total Earning
-          </Typography>
-          {totalEarningsLoading || !btcPriceUsd ? (
-            <Box
-              sx={{ display: "flex", alignItems: "center", gap: 1, mt: "8px" }}
-            >
-              <CircularProgress size={20} sx={{ color: d.action }} />
-              <Typography sx={{ fontSize: 13, color: d.muted }}>
-                Loading...
-              </Typography>
-            </Box>
-          ) : (
-            <>
-              <Typography
+        <SectionLabel component="h2">Hosting</SectionLabel>
+        <Box sx={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <DataAsOf at={stamps.length ? Math.min(...stamps) : undefined} />
+          <Tooltip title="Refresh">
+            <span>
+              <IconButton
+                aria-label="Refresh data"
+                disabled={refreshing}
+                onClick={() => live.forEach((q) => q.refetch())}
                 sx={{
-                  fontFamily: fonts.heading,
-                  fontWeight: 750,
-                  fontSize: { xs: 28, sm: 34 },
-                  lineHeight: 1.25,
-                  letterSpacing: "-1.2px",
-                  color: d.text,
-                  mt: "2px",
-                  fontVariantNumeric: "tabular-nums",
+                  width: { xs: 40, lg: 32 },
+                  height: { xs: 40, lg: 32 },
+                  color: d.muted,
+                  "&:focus-visible": focusRing(d.action),
                 }}
               >
-                {formatValue(totalEarningsUsd, "currency")}
-              </Typography>
-              <Typography sx={{ fontSize: 11, color: d.muted, mt: "4px" }}>
-                <Box
-                  component="span"
-                  sx={{
-                    fontSize: 13,
-                    fontWeight: 600,
-                    color: d.cardMuted,
-                    fontVariantNumeric: "tabular-nums",
-                  }}
-                >
-                  {formatValue(totalEarningsBtc, "BTC")}
-                </Box>
-                {" · Lifetime mining revenue"}
-              </Typography>
-            </>
-          )}
-        </Box>
-        <Box
-          aria-hidden
-          sx={{
-            display: "grid",
-            placeItems: "center",
-            flexShrink: 0,
-            width: { xs: 42, sm: 48 },
-            height: { xs: 42, sm: 48 },
-            borderRadius: "14px",
-            bgcolor: d.surface,
-            color: d.success,
-          }}
-        >
-          <MonetizationOnOutlinedIcon sx={{ fontSize: { xs: 22, sm: 24 } }} />
+                <RefreshRoundedIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
         </Box>
       </Box>
 
-      {/* KPI cards - 4 columns, 2 below 960px */}
       <Box
         sx={{
           display: "grid",
-          gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-          [MQ.stack]: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
-          gap: { xs: "10px", sm: "16px" },
-          mb: { xs: "18px", sm: "22px" },
+          gridTemplateColumns: {
+            xs: "repeat(2, minmax(0,1fr))",
+            lg: "repeat(4, minmax(0,1fr))",
+          },
+          gap: { xs: "10px", sm: "14px" },
+          mb: { xs: "14px", md: "18px" },
         }}
       >
-        <StatCard
-          title="Balance"
-          value={formatValue(balance, "currency")}
-          caption="Available balance"
-          tone="sky"
+        <MetricCard
+          compact
+          label="Miners online"
+          value={online}
+          unit={`of ${online + offline}`}
+          icon={<MemoryOutlinedIcon />}
+          loading={workers.isLoading}
+          failed={workers.isError}
+          caption={
+            offline > 0 ? (
+              <Box component="span" sx={{ color: d.danger, fontWeight: 600 }}>
+                {offline} offline
+              </Box>
+            ) : online > 0 ? (
+              <Box component="span" sx={{ color: d.success, fontWeight: 600 }}>
+                All online
+              </Box>
+            ) : (
+              "No miners reporting yet"
+            )
+          }
+        />
+        <MetricCard
+          compact
+          label="Total hashrate"
+          value={hashrate.value}
+          unit={hashrate.unit}
+          caption="24-hour average"
+          icon={<SpeedOutlinedIcon />}
+          loading={summary.isLoading}
+          failed={summary.isError}
+        />
+        <MetricCard
+          compact
+          label="Power"
+          value={formatKw(servicePower)}
+          unit="kW"
+          caption="Rated, miners in service"
+          icon={<BoltOutlinedIcon />}
+          loading={costs.isLoading}
+          failed={costs.isError}
+        />
+        <MetricCard
+          compact
+          label="Uptime"
+          value={
+            hasLuxor
+              ? ((summary.data?.uptime_24h ?? 0) * 100).toFixed(2)
+              : "Not reported"
+          }
+          unit={hasLuxor ? "%" : undefined}
+          caption={hasLuxor ? "Last 24 hours" : "Your pool doesn’t share this"}
+          icon={<ScheduleOutlinedIcon />}
+          loading={summary.isLoading}
+          failed={summary.isError}
+        />
+        <MetricCard
+          compact
+          label="Mined in 30 days"
+          value={(mined30d.data ?? 0).toFixed(8)}
+          unit="BTC"
+          caption={
+            subaccounts === "all"
+              ? (usd(mined30d.data) ?? "Up to yesterday")
+              : "All subaccounts"
+          }
+          icon={<CurrencyBitcoinRoundedIcon />}
+          loading={mined30d.isLoading}
+          failed={mined30d.isError}
+        />
+        <MetricCard
+          compact
+          label="Pending payouts"
+          value={(earnings.data?.pending ?? 0).toFixed(8)}
+          unit="BTC"
+          caption={usd(earnings.data?.pending) ?? "Not paid out yet"}
           icon={<AccountBalanceWalletOutlinedIcon />}
-          isLoading={balanceLoading}
+          loading={earnings.isLoading}
+          failed={earnings.isError}
         />
-        <StatCard
-          title="Daily cost"
-          value={formatValue(dailyCost, "currency")}
-          caption="Charged per day"
-          tone="amber"
-          icon={<PaidOutlinedIcon />}
-          isLoading={dailyCostLoading}
+        <MetricCard
+          compact
+          label="Hashprice"
+          value={
+            hasLuxor
+              ? (summary.data?.hashprice ?? 0).toFixed(5)
+              : "Not reported"
+          }
+          unit={hasLuxor ? "BTC" : undefined}
+          caption={
+            hasLuxor ? "Per PH/s per day" : "Your pool doesn’t share this"
+          }
+          icon={<ShowChartOutlinedIcon />}
+          loading={summary.isLoading}
+          failed={summary.isError}
         />
-        <StatCard
-          title="Estimated mining days left"
-          value={daysLeft}
-          unit={daysLeft === 1 ? "day" : "days"}
-          caption="At your current daily cost"
-          tone="mint"
-          icon={<HourglassBottomOutlinedIcon />}
-          isLoading={statsLoading}
-        />
-        <StatCard
-          title="Estimated monthly cost"
-          value={formatValue(estimatedMonthlyCost, "currency")}
-          caption={`Based on ${getDaysInCurrentMonth()} days this month`}
-          tone="amber"
-          icon={<CalendarMonthOutlinedIcon />}
-          isLoading={dailyCostLoading}
+        <MetricCard
+          compact
+          label="Lifetime BTC mined"
+          value={(earnings.data?.lifetime ?? 0).toFixed(8)}
+          unit="BTC"
+          caption={usd(earnings.data?.lifetime) ?? "Since you joined"}
+          icon={<SavingsOutlinedIcon />}
+          loading={earnings.isLoading}
+          failed={earnings.isError}
         />
       </Box>
 
-      {/* Main grid: Mining Performance + Factory Status */}
       <Box
         sx={{
           display: "grid",
-          gridTemplateColumns: "minmax(0, 1fr) 300px",
-          [MQ.compact]: { gridTemplateColumns: "minmax(0, 1fr) 260px" },
-          [MQ.stack]: { gridTemplateColumns: "minmax(0, 1fr)" },
-          gap: { xs: "18px", md: "20px" },
+          gridTemplateColumns: {
+            xs: "minmax(0,1fr)",
+            lg: "minmax(0,1fr) 360px",
+          },
+          gap: { xs: "18px", md: "24px" },
+          alignItems: "start",
         }}
       >
-        {/* Chart card */}
-        <Box
-          component="section"
-          aria-labelledby="mining-performance-title"
-          sx={{
-            minWidth: 0,
-            bgcolor: d.surface,
-            border: `1px solid ${d.border}`,
-            borderRadius: RADIUS_CARD,
-            boxShadow: d.shadow,
-            pb: { xs: "6px", sm: "10px" },
-          }}
-        >
+        <Card sx={{ pb: "10px" }}>
           <Box
             sx={{
               display: "flex",
               justifyContent: "space-between",
               alignItems: "flex-start",
               flexWrap: "wrap",
-              gap: "12px",
-              p: { xs: "19px 18px 0", sm: "23px 24px 0" },
+              gap: "16px",
+              p: { xs: "20px 18px 0", sm: "26px 26px 0" },
             }}
           >
             <Box>
-              <Typography
-                id="mining-performance-title"
-                component="h2"
-                sx={{
-                  fontFamily: fonts.heading,
-                  fontWeight: 750,
-                  fontSize: { xs: 16, sm: 18 },
-                  letterSpacing: "-.035em",
-                  color: d.text,
-                }}
-              >
-                Mining Performance
-              </Typography>
-              <Typography
-                sx={{
-                  fontSize: { xs: 10, sm: 11 },
-                  color: d.muted,
-                  mt: "4px",
-                }}
-              >
-                Revenue in BTC
-              </Typography>
+              <SectionLabel component="h2">Lifetime earnings</SectionLabel>
+              <Box sx={{ mt: "10px" }}>
+                {earnings.isLoading ? (
+                  <Skeleton variant="rounded" width={190} height={36} />
+                ) : earnings.isError ? (
+                  <Typography sx={{ color: d.muted }}>Unavailable</Typography>
+                ) : (
+                  <BigNumber
+                    value={(earnings.data?.lifetime ?? 0).toFixed(8)}
+                    unit="BTC"
+                    size={{ xs: 28, sm: 34 }}
+                  />
+                )}
+              </Box>
+              {earnings.data && btcPrice && (
+                <Typography sx={{ mt: "6px", fontSize: 13, color: d.muted }}>
+                  {formatValue(earnings.data.lifetime * btcPrice, "currency")}{" "}
+                  at the current BTC price
+                </Typography>
+              )}
             </Box>
-
             <Segmented
               value={granularity}
               onChange={setGranularity}
@@ -642,8 +388,7 @@ export default function DashboardPage() {
             />
           </Box>
 
-          {/* Pool selector - only when the customer has more than one pool */}
-          {workersStats.activePoolNames.length > 1 && (
+          {pools.length > 1 && (
             <Box
               role="group"
               aria-label="Pool filter"
@@ -651,44 +396,37 @@ export default function DashboardPage() {
                 display: "flex",
                 flexWrap: "wrap",
                 gap: "4px",
-                px: { xs: "12px", sm: "18px" },
+                px: { xs: "10px", sm: "18px" },
                 pt: "14px",
               }}
             >
               <PillTab
-                active={chartMode === "total"}
+                active={effectiveMode === "total"}
                 onClick={() => setChartMode("total")}
-                title="Show total earnings from all pools"
               >
                 All Pools
               </PillTab>
-
-              {workersStats.activePoolNames.includes("Luxor") && (
+              {pools.includes("Luxor") && (
                 <PillTab
-                  active={chartMode === "luxor"}
+                  active={effectiveMode === "luxor"}
                   onClick={() => setChartMode("luxor")}
-                  title="Show Luxor pool earnings only"
                   dot={d.poolLuxor}
                 >
                   Luxor
                 </PillTab>
               )}
-
-              {workersStats.activePoolNames.includes("Braiins") && (
+              {pools.includes("Braiins") && (
                 <PillTab
-                  active={chartMode === "braiins"}
+                  active={effectiveMode === "braiins"}
                   onClick={() => setChartMode("braiins")}
-                  title="Show Braiins pool earnings only"
                   dot={d.poolBraiins}
                 >
                   Braiins
                 </PillTab>
               )}
-
               <PillTab
-                active={chartMode === "sideBySide"}
+                active={effectiveMode === "sideBySide"}
                 onClick={() => setChartMode("sideBySide")}
-                title="Show side-by-side comparison of both pools"
               >
                 Side by Side
               </PillTab>
@@ -699,25 +437,167 @@ export default function DashboardPage() {
             daylight
             height={isMobile ? 300 : 340}
             days={31}
-            viewMode={chartMode}
+            viewMode={effectiveMode}
             granularity={granularity}
           />
-        </Box>
+        </Card>
 
-        {/* Factory status */}
-        <FactoryStatusCard
-          runningCount={hosted.runningCount}
-          errorCount={hosted.errorCount}
-          activePoolNames={workersStats.activePoolNames}
-          poolBreakdown={workersStats.poolBreakdown}
-          totalMinerCount={
-            showTotalMinersHeading ? combinedMinerCount : undefined
-          }
-          loading={workersLoading}
-          error={workersError}
-          onRefresh={handleRefreshWorkers}
-        />
+        <Box sx={{ display: "grid", gap: { xs: "18px", md: "24px" } }}>
+          <QuickActions canUseSupport={canUseSupport} />
+          <RecentInvoices userId={user?.id} />
+        </Box>
       </Box>
+
+      <BlockChain />
     </Box>
+  );
+}
+
+function QuickActions({ canUseSupport }: { canUseSupport: boolean }) {
+  const { d } = useDaylight();
+  const actions = [
+    ...(canUseSupport
+      ? [
+          {
+            href: "/support/new",
+            label: "Raise a ticket",
+            icon: <ConfirmationNumberOutlinedIcon />,
+          },
+        ]
+      : []),
+    { href: "/miners", label: "View miners", icon: <MemoryOutlinedIcon /> },
+    {
+      href: "/wallet",
+      label: "Open wallet",
+      icon: <AccountBalanceWalletOutlinedIcon />,
+    },
+    {
+      href: "/payback-analysis",
+      label: "Payback",
+      icon: <SavingsOutlinedIcon />,
+    },
+  ];
+  return (
+    <Card sx={{ p: "22px" }}>
+      <SectionLabel component="h2">Quick actions</SectionLabel>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: "1fr 1fr",
+          gap: "10px",
+          mt: "14px",
+        }}
+      >
+        {actions.map((a) => (
+          <ButtonBase
+            key={a.href}
+            component={Link}
+            href={a.href}
+            sx={{
+              flexDirection: "column",
+              alignItems: "flex-start",
+              gap: "12px",
+              p: "14px",
+              borderRadius: "12px",
+              border: `1px solid ${d.border}`,
+              fontFamily: "inherit",
+              fontSize: 13.5,
+              fontWeight: 500,
+              color: d.text,
+              transition: "background-color .2s, border-color .2s",
+              "& svg": { fontSize: 21, color: d.action },
+              "&:hover": { bgcolor: d.hover, borderColor: d.borderSky },
+              "&:focus-visible": focusRing(d.action),
+            }}
+          >
+            {a.icon}
+            {a.label}
+          </ButtonBase>
+        ))}
+      </Box>
+    </Card>
+  );
+}
+
+function RecentInvoices({ userId }: { userId?: string }) {
+  const { d } = useDaylight();
+  const invoices = useRecentInvoices(userId);
+  return (
+    <Card>
+      <Box sx={{ p: "22px 22px 10px" }}>
+        <SectionLabel component="h2">Recent invoices</SectionLabel>
+      </Box>
+      {invoices.isPending ? (
+        <Box sx={{ px: "22px", pb: "18px" }}>
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} height={52} />
+          ))}
+        </Box>
+      ) : invoices.isError ? (
+        <ErrorState onRetry={() => invoices.refetch()} />
+      ) : invoices.data.length === 0 ? (
+        <EmptyState icon={<ReceiptLongOutlinedIcon />} title="No invoices yet">
+          New invoices will show up here.
+        </EmptyState>
+      ) : (
+        <>
+          {invoices.data.map((inv) => (
+            <Box
+              key={inv.id}
+              component={Link}
+              href={`/invoices/${inv.id}`}
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 2,
+                px: "22px",
+                py: "12px",
+                borderTop: `1px solid ${d.border}`,
+                color: d.text,
+                textDecoration: "none",
+                transition: "background-color .2s",
+                "&:hover": { bgcolor: d.hover },
+                "&:focus-visible": {
+                  ...focusRing(d.action),
+                  outlineOffset: "-3px",
+                },
+              }}
+            >
+              <Box sx={{ minWidth: 0 }}>
+                <Box sx={{ fontSize: 13.5, fontWeight: 500 }}>
+                  {inv.invoiceNumber}
+                </Box>
+                <Box sx={{ mt: "2px", fontSize: 12, color: d.muted }}>
+                  {new Date(inv.issuedDate ?? inv.createdAt).toLocaleDateString(
+                    "en-US",
+                    { month: "short", day: "numeric", year: "numeric" },
+                  )}
+                </Box>
+              </Box>
+              <Box sx={{ textAlign: "right", flexShrink: 0 }}>
+                <Box
+                  sx={{
+                    mb: "4px",
+                    fontSize: 14,
+                    fontVariantNumeric: "tabular-nums",
+                  }}
+                >
+                  {formatValue(Number(inv.totalAmount), "currency")}
+                </Box>
+                <StatusPill tone={invoiceTone(inv.status)}>
+                  {INVOICE_STATUS_LABELS[inv.status]}
+                </StatusPill>
+              </Box>
+            </Box>
+          ))}
+          <Box sx={{ p: "14px 22px 20px", borderTop: `1px solid ${d.border}` }}>
+            <QuietButton href="/invoices" fullWidth>
+              All invoices
+            </QuietButton>
+          </Box>
+        </>
+      )}
+    </Card>
   );
 }

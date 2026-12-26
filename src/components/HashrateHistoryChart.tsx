@@ -67,7 +67,7 @@ import {
   Close as CloseIcon,
 } from "@mui/icons-material";
 import { useHashrateHistory } from "@/hooks/useHashrateHistory";
-import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
+import { RADIUS_CARD, useDarkPortal, useDaylight } from "@/lib/daylight";
 import {
   PERIODS,
   Period,
@@ -199,6 +199,10 @@ export default function HashrateHistoryChart({
   // Live = the window runs up to now, so it should keep refreshing.
   const isLive = !customRange && offset === 0;
 
+  const darkPortal = useDarkPortal();
+  const luxorColor = darkPortal ? "#4DA3FF" : LUXOR_COLOR;
+  const uptimeColor = darkPortal ? "#C792EA" : UPTIME_COLOR;
+  const efficiencyColor = darkPortal ? "#F87171" : EFFICIENCY_COLOR;
   const { history, isLoading, isFetching, isError, error } = useHashrateHistory(
     {
       start: window_.start,
@@ -399,7 +403,7 @@ export default function HashrateHistoryChart({
         label: isSingleAvailableSeries
           ? `Hashrate (${unit.label})`
           : `Luxor (${unit.label})`,
-        color: LUXOR_COLOR,
+        color: luxorColor,
         dashed: false,
       },
       hasBraiinsHashrate && {
@@ -413,13 +417,13 @@ export default function HashrateHistoryChart({
       hasEfficiency && {
         key: "efficiency" as SeriesKey,
         label: "Shares Efficiency",
-        color: EFFICIENCY_COLOR,
+        color: efficiencyColor,
         dashed: true,
       },
       hasUptime && {
         key: "uptime" as SeriesKey,
         label: "Uptime",
-        color: UPTIME_COLOR,
+        color: uptimeColor,
         dashed: false,
       },
     ] as const
@@ -791,16 +795,16 @@ export default function HashrateHistoryChart({
                     textTransform: "none",
                     ...(period === p
                       ? {
-                          backgroundColor: d.action,
-                          borderColor: d.action,
+                          backgroundColor: d.fill,
+                          borderColor: d.fill,
                           boxShadow: "none",
-                          "&:hover": { backgroundColor: d.actionHover },
+                          "&:hover": { backgroundColor: d.fillHover },
                         }
                       : {
                           color: d.muted,
                           borderColor: d.border,
                           "&:hover": {
-                            borderColor: d.action,
+                            borderColor: d.fill,
                             backgroundColor: d.hover,
                           },
                         }),
@@ -938,10 +942,10 @@ export default function HashrateHistoryChart({
                     textTransform: "none",
                     borderRadius: "8px",
                     fontFamily: fonts.body,
-                    backgroundColor: d.action,
+                    backgroundColor: d.fill,
                     boxShadow: "none",
                     "&:hover": {
-                      backgroundColor: d.actionHover,
+                      backgroundColor: d.fillHover,
                       boxShadow: "none",
                     },
                   }
@@ -965,7 +969,7 @@ export default function HashrateHistoryChart({
                       color: d.muted,
                       borderColor: d.border,
                       "&:hover": {
-                        borderColor: d.action,
+                        borderColor: d.fill,
                         backgroundColor: d.hover,
                       },
                     }
@@ -1073,12 +1077,12 @@ export default function HashrateHistoryChart({
               hasEfficiency && {
                 label: "Shares Efficiency",
                 value: summary.avgEfficiency,
-                color: EFFICIENCY_COLOR,
+                color: efficiencyColor,
               },
               hasUptime && {
                 label: "Uptime",
                 value: summary.avgUptime,
-                color: UPTIME_COLOR,
+                color: uptimeColor,
               },
             ].filter(Boolean) as {
               label: string;
@@ -1198,10 +1202,10 @@ export default function HashrateHistoryChart({
                   x2="0"
                   y2="1"
                 >
-                  <stop offset="0%" stopColor={LUXOR_COLOR} stopOpacity={0.2} />
+                  <stop offset="0%" stopColor={luxorColor} stopOpacity={0.2} />
                   <stop
                     offset="100%"
-                    stopColor={LUXOR_COLOR}
+                    stopColor={luxorColor}
                     stopOpacity={0.01}
                   />
                 </linearGradient>
@@ -1418,7 +1422,7 @@ export default function HashrateHistoryChart({
                       ? `Hashrate (${unit.label})`
                       : `Luxor (${unit.label})`
                   }
-                  stroke={LUXOR_COLOR}
+                  stroke={luxorColor}
                   strokeWidth={2}
                   fill="url(#hashrateFillLuxor)"
                   dot={sparseDot(luxorSeries!.points.length)}
@@ -1454,7 +1458,7 @@ export default function HashrateHistoryChart({
                   dataKey="efficiency"
                   hide={isHidden("efficiency")}
                   name="Shares Efficiency"
-                  stroke={EFFICIENCY_COLOR}
+                  stroke={efficiencyColor}
                   strokeWidth={2}
                   strokeDasharray="4.5 4.5"
                   isAnimationActive={false}
@@ -1471,10 +1475,10 @@ export default function HashrateHistoryChart({
                   dataKey="uptime"
                   hide={isHidden("uptime")}
                   name="Uptime"
-                  stroke={UPTIME_COLOR}
+                  stroke={uptimeColor}
                   strokeWidth={2}
                   isAnimationActive={false}
-                  dot={{ r: 3, fill: UPTIME_COLOR, strokeWidth: 0 }}
+                  dot={{ r: 3, fill: uptimeColor, strokeWidth: 0 }}
                   connectNulls
                   activeDot={{ r: 4 }}
                 />

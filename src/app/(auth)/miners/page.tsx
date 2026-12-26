@@ -1,507 +1,398 @@
 "use client";
 
-/**
- * Miners page (authenticated) - BitFactory Daylight theme (v1.3)
- *
- * Composes:
- * - Page heading + pool mode Segmented control (Total / Luxor / Braiins)
- * - Four Daylight KPI StatCards (efficiency, hashrate, uptime, hashprice)
- * - HashrateHistoryChart (Daylight variant)
- * - Pool comparison cards (only in Total mode, with more than one pool)
- * - Miner filter PillTabs + HostedMinersList (Daylight variant)
- * - Firmware Change Requests (Daylight FirmwareChangeRequestHistory)
- *
- * Layout mirrors the dashboard page: max content width 1600px (page padding
- * comes from the (auth) layout), KPI row 4 columns / 2 below 960px.
- */
+/** Client miners page: fleet summary, then a card or row per miner. */
 
-import { Box, Typography } from "@mui/material";
-import HostedMinersList from "@/components/HostedMinersList";
+import React, { useCallback, useDeferredValue, useMemo, useState } from "react";
+import {
+  Box,
+  InputAdornment,
+  MenuItem,
+  Skeleton,
+  Tab,
+  Tabs,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+} from "@mui/material";
+import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
+import GridViewRoundedIcon from "@mui/icons-material/GridViewRounded";
+import ViewListRoundedIcon from "@mui/icons-material/ViewListRounded";
+import MemoryOutlinedIcon from "@mui/icons-material/MemoryOutlined";
 import FirmwareChangeRequestHistory from "@/components/miners/FirmwareChangeRequestHistory";
-import React, { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import SsidChartOutlinedIcon from "@mui/icons-material/SsidChartOutlined";
-import BoltOutlinedIcon from "@mui/icons-material/BoltOutlined";
-import AccessTimeOutlinedIcon from "@mui/icons-material/AccessTimeOutlined";
-import ShowChartOutlinedIcon from "@mui/icons-material/ShowChartOutlined";
-import HashrateHistoryChart from "@/components/HashrateHistoryChart";
-import StatCard from "@/components/daylight/StatCard";
-import Segmented, { SegmentedOption } from "@/components/daylight/Segmented";
-import PillTab from "@/components/daylight/PillTab";
-import { formatHashrate } from "@/lib/workerNormalization";
-import { formatValue } from "@/lib/helpers/formatValue";
+import {
+  MinerCard,
+  MinerListRow,
+  minerStateLabel,
+} from "@/components/portal/MinerCard";
+import MinerDetailsDialog from "@/components/portal/MinerDetailsDialog";
+import PoolPerformance from "@/components/portal/PoolPerformance";
+import {
+  BigNumber,
+  Card,
+  DataAsOf,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  QuietButton,
+  SectionLabel,
+} from "@/components/portal/ui";
+import MinerSound from "@/components/portal/MinerSound";
 import { useSubaccountFilter } from "@/lib/contexts/subaccountFilter-context";
-import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
+import { focusRing, useDaylight } from "@/lib/daylight";
+import { formatKw, hashrateParts } from "@/lib/portal/format";
+import { useClientMiners } from "@/lib/portal/hooks";
+import {
+  ClientMiner,
+  FleetSummary,
+  MinerSort,
+  MinerState,
+  selectMiners,
+  summariseFleet,
+} from "@/lib/portal/miners";
 
-interface MinersSummary {
-  totalHashrate: number;
-  activeMiners: number;
-  totalRevenue: number;
-  hashprice: number;
-  efficiency_5m: number;
-  uptime_24h: number;
-  activePoolNames: string[];
-  pools: {
-    luxor: {
-      miners: number;
-      hashrate: number;
-      activeWorkers: number;
-      hashprice: number;
-      efficiency_5m: number;
-      uptime_24h: number;
-    };
-    braiins: {
-      miners: number;
-      hashrate: number;
-      activeWorkers: number;
-      hashprice: number;
-      efficiency_5m: number;
-      uptime_24h: number;
-    };
-  };
-}
+type View = "miners" | "performance" | "firmware";
 
-type PoolMode = "total" | "luxor" | "braiins";
-
-const EMPTY_SUMMARY: MinersSummary = {
-  totalHashrate: 0,
-  activeMiners: 0,
-  totalRevenue: 0,
-  hashprice: 0,
-  efficiency_5m: 0,
-  uptime_24h: 0,
-  activePoolNames: [],
-  pools: {
-    luxor: {
-      miners: 0,
-      hashrate: 0,
-      activeWorkers: 0,
-      hashprice: 0,
-      efficiency_5m: 0,
-      uptime_24h: 0,
-    },
-    braiins: {
-      miners: 0,
-      hashrate: 0,
-      activeWorkers: 0,
-      hashprice: 0,
-      efficiency_5m: 0,
-      uptime_24h: 0,
-    },
-  },
-};
-
-const POOL_MODE_OPTIONS: SegmentedOption<PoolMode>[] = [
-  { id: "total", label: "Total" },
-  { id: "luxor", label: "Luxor" },
-  { id: "braiins", label: "Braiins" },
+const STATES: MinerState[] = [
+  "online",
+  "offline",
+  "maintenance",
+  "deploying",
+  "unknown",
 ];
 
-export default function Miners() {
-  const { d, fonts } = useDaylight();
-  const { queryParam: subaccountsParam } = useSubaccountFilter();
-  const [poolMode, setPoolMode] = useState<PoolMode>("total");
-  const [minerFilter, setMinerFilter] = useState<"all" | "luxor" | "braiins">(
-    "all",
+const cardGrid = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))",
+  gap: { xs: "14px", sm: "20px" },
+} as const;
+
+export default function MinersPage() {
+  const { queryParam: subaccounts } = useSubaccountFilter();
+  const { d } = useDaylight();
+  const miners = useClientMiners(subaccounts);
+
+  const [view, setView] = useState<View>("miners");
+  const [layout, setLayout] = useState<"grid" | "list">("grid");
+  const [search, setSearch] = useState("");
+  const [state, setState] = useState<MinerState | "all">("all");
+  const [pool, setPool] = useState("all");
+  const [sort, setSort] = useState<MinerSort>("status");
+  const [selected, setSelected] = useState<ClientMiner | null>(null);
+  const open = useCallback((miner: ClientMiner) => setSelected(miner), []);
+
+  const deferredSearch = useDeferredValue(search);
+  const all = useMemo(() => miners.data ?? [], [miners.data]);
+  const fleet = useMemo(() => summariseFleet(all), [all]);
+  const pools = useMemo(() => [...new Set(all.map((m) => m.pool))], [all]);
+  const shown = useMemo(
+    () => selectMiners(all, { search: deferredSearch, state, pool, sort }),
+    [all, deferredSearch, state, pool, sort],
   );
 
-  // Fetch miners summary using TanStack Query
-  const {
-    data: minersSummary = { data: EMPTY_SUMMARY },
-    isLoading: summaryLoading,
-  } = useQuery({
-    queryKey: ["miners-summary", subaccountsParam],
-    queryFn: async () => {
-      const response = await fetch(
-        `/api/miners/summary?subaccounts=${subaccountsParam}`,
-        {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        },
-      );
-
-      if (!response.ok) {
-        console.error("Failed to fetch miners summary");
-        return { data: EMPTY_SUMMARY };
-      }
-
-      const result = await response.json();
-      console.log("[Miners Page] API Response Data:", result.data);
-      return result;
-    },
-  });
-
-  const data = minersSummary.data as MinersSummary;
-  const hasMultiplePools =
-    !!data.activePoolNames && data.activePoolNames.length > 1;
-
-  // Reset poolMode if not applicable
-  useEffect(() => {
-    if (data.activePoolNames && data.activePoolNames.length > 0) {
-      if (!data.activePoolNames.includes("Luxor") && poolMode === "luxor") {
-        setPoolMode("total");
-      }
-      if (!data.activePoolNames.includes("Braiins") && poolMode === "braiins") {
-        setPoolMode("total");
-      }
-    }
-  }, [data.activePoolNames, poolMode]);
-
-  // Get values based on selected pool mode. Note: the root summary's
-  // aggregate hashrate field is named `totalHashrate`, not `hashrate` - only
-  // the per-pool breakdown uses `hashrate`.
-  const getMetric = (
-    metric: "hashrate" | "hashprice" | "efficiency_5m" | "uptime_24h",
-  ) => {
-    if (poolMode === "total") {
-      return metric === "hashrate" ? data.totalHashrate : data[metric];
-    }
-    return data.pools?.[poolMode]?.[metric];
+  const resetFilters = () => {
+    setSearch("");
+    setState("all");
+    setPool("all");
   };
 
-  const isBraiinsMode = poolMode === "braiins";
-  const efficiency = getMetric("efficiency_5m") || 0;
-  const uptime = getMetric("uptime_24h") || 0;
-  const hashprice = getMetric("hashprice") || 0;
-  // Braiins publishes neither share efficiency nor uptime, and no hashprice.
-  const efficiencyUnavailable = isBraiinsMode && !summaryLoading;
-  const uptimeUnavailable = isBraiinsMode && !summaryLoading;
-  const hashpriceUnavailable = isBraiinsMode && !summaryLoading;
-
-  const luxorMiners = data.pools?.luxor?.miners || 0;
-  const braiinsMiners = data.pools?.braiins?.miners || 0;
-
   return (
-    <Box
-      sx={{ maxWidth: 1600, mx: "auto", fontFamily: fonts.body, color: d.text }}
-    >
-      {/* Page heading */}
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 2,
-          mb: { xs: "20px", md: "26px" },
-        }}
-      >
-        <Box sx={{ minWidth: 0 }}>
-          <Typography
-            component="h1"
-            sx={{
-              fontFamily: fonts.heading,
-              fontWeight: 750,
-              fontSize: { xs: 27, md: 32 },
-              lineHeight: 1.3,
-              letterSpacing: "-.035em",
-              color: d.text,
-            }}
-          >
-            Miners
-          </Typography>
-          <Typography
-            sx={{
-              fontSize: { xs: 12, md: 13 },
-              lineHeight: { xs: 1.7, md: 1.5 },
-              color: d.muted,
-              mt: "7px",
-            }}
-          >
-            Live performance and fleet health across your pools.
-          </Typography>
-        </Box>
+    <Box sx={{ maxWidth: 1480, mx: "auto" }}>
+      <PageHeader
+        title="Miners"
+        subtitle="Every machine you host with us, and how it’s running."
+        actions={
+          <>
+            <DataAsOf at={miners.dataUpdatedAt} />
+            <MinerSound />
+          </>
+        }
+      />
 
-        {hasMultiplePools && (
-          <Segmented
-            value={poolMode}
-            onChange={setPoolMode}
-            ariaLabel="Pool mode"
-            options={POOL_MODE_OPTIONS.filter(
-              (o) =>
-                o.id === "total" ||
-                data.activePoolNames.includes(
-                  o.id === "luxor" ? "Luxor" : "Braiins",
-                ),
+      <SummaryStrip
+        fleet={fleet}
+        loading={miners.isLoading}
+        failed={miners.isError}
+      />
+
+      <Tabs
+        value={view}
+        onChange={(_, next: View) => setView(next)}
+        variant="scrollable"
+        scrollButtons={false}
+        aria-label="Miners sections"
+        sx={{ my: { xs: "22px", md: "28px" }, "& button": { minHeight: 46 } }}
+      >
+        <Tab value="miners" label="Miners" />
+        <Tab value="performance" label="Performance" />
+        <Tab value="firmware" label="Firmware requests" />
+      </Tabs>
+
+      {view === "performance" && <PoolPerformance subaccounts={subaccounts} />}
+      {view === "firmware" && <FirmwareChangeRequestHistory daylight />}
+
+      {view === "miners" && (
+        <>
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: {
+                xs: "1fr 1fr",
+                md: `minmax(200px,1fr) repeat(${pools.length > 1 ? 3 : 2}, 170px) auto`,
+              },
+              gap: "12px",
+              mb: "20px",
+            }}
+          >
+            <TextField
+              size="small"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name, model, serial…"
+              sx={{ gridColumn: { xs: "1 / -1", md: "auto" } }}
+              slotProps={{
+                htmlInput: { "aria-label": "Search miners" },
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchRoundedIcon fontSize="small" />
+                    </InputAdornment>
+                  ),
+                },
+              }}
+            />
+            <TextField
+              select
+              size="small"
+              label="Status"
+              value={state}
+              onChange={(e) => setState(e.target.value as MinerState | "all")}
+            >
+              <MenuItem value="all">All ({all.length})</MenuItem>
+              {STATES.map((s) => {
+                const count = all.filter((m) => m.state === s).length;
+                return count > 0 || state === s ? (
+                  <MenuItem key={s} value={s}>
+                    {minerStateLabel(s)} ({count})
+                  </MenuItem>
+                ) : null;
+              })}
+            </TextField>
+            {pools.length > 1 && (
+              <TextField
+                select
+                size="small"
+                label="Pool"
+                value={pool}
+                onChange={(e) => setPool(e.target.value)}
+              >
+                <MenuItem value="all">All pools</MenuItem>
+                {pools.map((p) => (
+                  <MenuItem key={p} value={p}>
+                    {p}
+                  </MenuItem>
+                ))}
+              </TextField>
             )}
-          />
-        )}
-      </Box>
+            <TextField
+              select
+              size="small"
+              label="Sort by"
+              value={sort}
+              onChange={(e) => setSort(e.target.value as MinerSort)}
+            >
+              <MenuItem value="status">Needs attention</MenuItem>
+              <MenuItem value="name">Name</MenuItem>
+              <MenuItem value="hashrate">Hashrate</MenuItem>
+              <MenuItem value="power">Power</MenuItem>
+            </TextField>
+            <ToggleButtonGroup
+              exclusive
+              size="small"
+              value={layout}
+              onChange={(_, next) => next && setLayout(next)}
+              aria-label="Layout"
+              sx={{
+                "& button": {
+                  width: 44,
+                  height: 40,
+                  color: d.muted,
+                  borderColor: d.inputBorder,
+                  "&.Mui-selected": { color: d.action, bgcolor: d.skySoft },
+                  "&:focus-visible": focusRing(d.action),
+                },
+              }}
+            >
+              <ToggleButton value="grid" aria-label="Grid view">
+                <GridViewRoundedIcon fontSize="small" />
+              </ToggleButton>
+              <ToggleButton value="list" aria-label="List view">
+                <ViewListRoundedIcon fontSize="small" />
+              </ToggleButton>
+            </ToggleButtonGroup>
+          </Box>
 
-      {/* KPI cards - 4 columns, 2 below 960px */}
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-          gap: { xs: "10px", sm: "16px" },
-          mb: { xs: "18px", sm: "22px" },
-          "@media (max-width:959.95px)": {
-            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-          },
-        }}
-      >
-        <StatCard
-          title="Share Efficiency (5 min)"
-          value={
-            efficiencyUnavailable
-              ? "Not available"
-              : formatValue(efficiency, "percentage")
-          }
-          caption={
-            efficiencyUnavailable
-              ? "Braiins doesn't report share efficiency"
-              : "Last 5 minutes"
-          }
-          tone="sky"
-          icon={<SsidChartOutlinedIcon />}
-          isLoading={summaryLoading}
-        />
-        <StatCard
-          title="Hashrate (24 hours)"
-          value={formatHashrate(getMetric("hashrate") || 0)}
-          caption="Average over the last 24 hours"
-          tone="sky"
-          icon={<BoltOutlinedIcon />}
-          isLoading={summaryLoading}
-        />
-        <StatCard
-          title="Uptime (24 hours)"
-          value={
-            uptimeUnavailable
-              ? "Not available"
-              : formatValue(uptime, "percentage")
-          }
-          caption={
-            uptimeUnavailable
-              ? "Braiins doesn't report uptime"
-              : "Last 24 hours"
-          }
-          tone="mint"
-          icon={<AccessTimeOutlinedIcon />}
-          isLoading={summaryLoading}
-        />
-        <StatCard
-          title="Hashprice"
-          value={
-            hashpriceUnavailable
-              ? "Not available"
-              : formatValue(hashprice, "BTC", {
-                  minimumFractionDigits: 5,
-                  maximumFractionDigits: 5,
-                })
-          }
-          caption={
-            hashpriceUnavailable
-              ? "Braiins doesn't report hashprice"
-              : "BTC / PH/s / day"
-          }
-          tone="amber"
-          icon={<ShowChartOutlinedIcon />}
-          isLoading={summaryLoading}
-        />
-      </Box>
-
-      {/* Hashrate & Shares Efficiency history — follows the pool toggle above */}
-      <HashrateHistoryChart
-        daylight
-        poolMode={poolMode}
-        subaccountsParam={subaccountsParam}
-      />
-
-      {/* Pool Comparison Cards - Only show if multiple pools and in total mode */}
-      {poolMode === "total" && hasMultiplePools && data.pools && (
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
-            gap: { xs: "12px", sm: "16px" },
-            mb: { xs: "18px", md: "22px" },
-          }}
-        >
-          <PoolSummaryCard
-            label="Luxor Pool"
-            dot={d.poolLuxor}
-            miners={luxorMiners}
-            hashrate={data.pools.luxor.hashrate}
-            active={data.pools.luxor.activeWorkers}
-          />
-          <PoolSummaryCard
-            label="Braiins Pool"
-            dot={d.poolBraiins}
-            miners={braiinsMiners}
-            hashrate={data.pools.braiins.hashrate}
-            active={data.pools.braiins.activeWorkers}
-          />
-        </Box>
+          {miners.isLoading ? (
+            <Box sx={cardGrid} role="status" aria-label="Loading miners">
+              {Array.from({ length: 8 }, (_, i) => (
+                <Skeleton
+                  key={i}
+                  variant="rounded"
+                  height={340}
+                  sx={{ borderRadius: "18px" }}
+                />
+              ))}
+            </Box>
+          ) : miners.isError ? (
+            <Card>
+              <ErrorState
+                title="We couldn’t load your miners"
+                onRetry={() => miners.refetch()}
+              />
+            </Card>
+          ) : all.length === 0 ? (
+            <Card>
+              <EmptyState icon={<MemoryOutlinedIcon />} title="No miners yet">
+                Your machines will appear here once they’re assigned to your
+                account.
+              </EmptyState>
+            </Card>
+          ) : (
+            <>
+              {fleet.unknown > 0 && (
+                <Box
+                  role="status"
+                  sx={{
+                    mb: "18px",
+                    p: "12px 16px",
+                    borderRadius: "10px",
+                    border: `1px solid ${d.borderAmber}`,
+                    bgcolor: d.amber,
+                    color: d.warning,
+                    fontSize: 13.5,
+                  }}
+                >
+                  Live pool data isn’t available for {fleet.unknown}{" "}
+                  {fleet.unknown === 1 ? "miner" : "miners"} right now, so their
+                  status can’t be confirmed.
+                </Box>
+              )}
+              <Box
+                role="status"
+                sx={{ mb: "14px", fontSize: 13, color: d.muted }}
+              >
+                Showing {shown.length} of {all.length}
+              </Box>
+              {shown.length === 0 ? (
+                <Card>
+                  <EmptyState
+                    icon={<SearchRoundedIcon />}
+                    title="No miners match"
+                    action={
+                      <QuietButton onClick={resetFilters}>
+                        Clear filters
+                      </QuietButton>
+                    }
+                  >
+                    Try a different search or status.
+                  </EmptyState>
+                </Card>
+              ) : layout === "grid" ? (
+                <Box sx={cardGrid}>
+                  {shown.map((m) => (
+                    <MinerCard key={m.id} miner={m} onOpen={open} />
+                  ))}
+                </Box>
+              ) : (
+                <Card sx={{ overflow: "hidden" }}>
+                  {shown.map((m) => (
+                    <MinerListRow key={m.id} miner={m} onOpen={open} />
+                  ))}
+                </Card>
+              )}
+            </>
+          )}
+        </>
       )}
 
-      {/* Miner Filter Buttons - Only show if multiple pools */}
-      {hasMultiplePools && (
-        <Box
-          sx={{
-            display: "flex",
-            gap: "4px",
-            mb: "18px",
-            overflowX: "auto",
-            pb: { xs: "4px", sm: 0 },
-            scrollbarWidth: "none",
-            "&::-webkit-scrollbar": { display: "none" },
-          }}
-        >
-          <PillTab
-            active={minerFilter === "all"}
-            onClick={() => setMinerFilter("all")}
-          >
-            All Miners ({luxorMiners + braiinsMiners})
-          </PillTab>
-
-          {data.activePoolNames.includes("Luxor") && (
-            <PillTab
-              active={minerFilter === "luxor"}
-              onClick={() => setMinerFilter("luxor")}
-              dot={d.poolLuxor}
-            >
-              Luxor ({luxorMiners})
-            </PillTab>
-          )}
-
-          {data.activePoolNames.includes("Braiins") && (
-            <PillTab
-              active={minerFilter === "braiins"}
-              onClick={() => setMinerFilter("braiins")}
-              dot={d.poolBraiins}
-            >
-              Braiins ({braiinsMiners})
-            </PillTab>
-          )}
-        </Box>
+      {selected && (
+        <MinerDetailsDialog
+          miner={selected}
+          onClose={() => setSelected(null)}
+        />
       )}
-
-      {/* Hosted Miners List with Pool Filter */}
-      <HostedMinersList
-        daylight
-        poolFilter={minerFilter}
-        repairButtonLabel="Repair history"
-        subaccountsParam={subaccountsParam}
-      />
-
-      {/* Firmware Change Requests - submitted from each miner's accordion */}
-      <Box sx={{ width: "100%", mt: { xs: "20px", md: "26px" } }}>
-        <Typography
-          component="h2"
-          sx={{
-            fontFamily: fonts.heading,
-            fontWeight: 750,
-            fontSize: 18,
-            letterSpacing: "-.035em",
-            color: d.text,
-            mb: "14px",
-          }}
-        >
-          Firmware Change Requests
-        </Typography>
-        <FirmwareChangeRequestHistory daylight />
-      </Box>
     </Box>
   );
 }
 
-/** Daylight pool comparison card: coloured dot + label header, 3-column
- * mini stats (Miners / Hashrate / Active), matching the guide's card chrome. */
-function PoolSummaryCard({
-  label,
-  dot,
-  miners,
-  hashrate,
-  active,
+function SummaryStrip({
+  fleet,
+  loading,
+  failed,
 }: {
-  label: string;
-  dot: string;
-  miners: number;
-  hashrate: number;
-  active: number;
+  fleet: FleetSummary;
+  loading: boolean;
+  failed: boolean;
 }) {
-  const { d, fonts } = useDaylight();
-
+  const { d } = useDaylight();
+  const rate = hashrateParts(fleet.hashrate);
+  const idle = fleet.total - fleet.online - fleet.offline - fleet.unknown;
+  const items = [
+    {
+      label: "Total miners",
+      value: fleet.total,
+      note: idle > 0 ? `${idle} not in service` : undefined,
+    },
+    { label: "Online", value: fleet.online, color: d.success },
+    {
+      label: "Offline",
+      value: fleet.offline,
+      color: fleet.offline > 0 ? d.danger : undefined,
+    },
+    { label: "Hashrate now", ...rate },
+    { label: "Rated power online", value: formatKw(fleet.powerKw), unit: "kW" },
+  ];
   return (
-    <Box
+    <Card
       sx={{
-        p: { xs: "16px 18px", sm: "20px 22px" },
-        bgcolor: d.surface,
-        border: `1px solid ${d.border}`,
-        borderRadius: RADIUS_CARD,
-        boxShadow: d.shadow,
-        fontFamily: fonts.body,
+        display: "grid",
+        gridTemplateColumns: {
+          xs: "repeat(6, 1fr)",
+          md: "repeat(3, 1fr) 1.4fr 1.4fr",
+        },
+        gap: { xs: "22px 12px", md: "24px" },
+        p: { xs: "20px 18px", sm: "26px 28px" },
       }}
     >
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          gap: "8px",
-          mb: "16px",
-          fontFamily: fonts.heading,
-          fontWeight: 700,
-          fontSize: 15,
-          color: d.text,
-        }}
-      >
+      {items.map((item, i) => (
         <Box
-          component="span"
-          aria-hidden
-          sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: dot }}
-        />
-        {label}
-      </Box>
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: "repeat(3, 1fr)",
-          gap: "10px",
-        }}
-      >
-        <PoolStat label="Miners" value={miners} />
-        <PoolStat label="Hashrate" value={formatHashrate(hashrate)} />
-        <PoolStat label="Active" value={active} color={d.success} />
-      </Box>
-    </Box>
-  );
-}
-
-function PoolStat({
-  label,
-  value,
-  color,
-}: {
-  label: string;
-  value: React.ReactNode;
-  color?: string;
-}) {
-  const { d, fonts } = useDaylight();
-  return (
-    <Box>
-      <Box
-        sx={{
-          fontSize: 10,
-          color: d.muted,
-          mb: "3px",
-          fontFamily: fonts.body,
-        }}
-      >
-        {label}
-      </Box>
-      <Box
-        sx={{
-          fontWeight: 700,
-          fontSize: 13,
-          color: color || d.text,
-          fontFamily: fonts.body,
-        }}
-      >
-        {value}
-      </Box>
-    </Box>
+          key={item.label}
+          sx={{
+            minWidth: 0,
+            gridColumn: { xs: i < 3 ? "span 2" : "span 3", md: "auto" },
+          }}
+        >
+          <SectionLabel>{item.label}</SectionLabel>
+          <Box sx={{ mt: "8px" }}>
+            {loading ? (
+              <Skeleton variant="rounded" width="65%" height={36} />
+            ) : failed ? (
+              <Box sx={{ lineHeight: "36px", color: d.muted }}>Unavailable</Box>
+            ) : (
+              <BigNumber
+                value={item.value}
+                unit={"unit" in item ? item.unit : undefined}
+                color={"color" in item ? item.color : undefined}
+                size={{ xs: 28, sm: 36 }}
+              />
+            )}
+            {!loading && !failed && "note" in item && item.note && (
+              <Box sx={{ mt: "4px", fontSize: 12, color: d.muted }}>
+                {item.note}
+              </Box>
+            )}
+          </Box>
+        </Box>
+      ))}
+    </Card>
   );
 }

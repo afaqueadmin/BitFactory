@@ -19,6 +19,7 @@ import React from "react";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 import { Box } from "@mui/material";
 import {
+  DaylightFonts,
   DaylightPalette,
   RADIUS_CARD,
   RADIUS_CONTROL,
@@ -41,9 +42,12 @@ function tones(d: DaylightPalette): Record<string, Tone> {
   };
 }
 
-export function buildDaylightMuiTheme(d: DaylightPalette, darkMode: boolean) {
+export function buildDaylightMuiTheme(
+  d: DaylightPalette,
+  darkMode: boolean,
+  fonts: DaylightFonts = daylightFonts,
+) {
   const t = tones(d);
-  const fonts = daylightFonts;
   const chipColor = (key: string) => ({
     backgroundColor: t[key].bg,
     color: t[key].text,

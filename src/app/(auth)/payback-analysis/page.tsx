@@ -21,7 +21,6 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  CircularProgress,
   Alert,
   TextField,
   InputAdornment,
@@ -71,6 +70,7 @@ import PaybackBtcYearlyCard from "@/components/payback/PaybackBtcYearlyCard";
 import Segmented, { SegmentedOption } from "@/components/daylight/Segmented";
 import ToggleChip from "@/components/daylight/ToggleChip";
 import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
 
 type PaybackStrategy = PaybackStrategyKey;
 type ViewMode = "TABLE" | "GRAPHS";
@@ -1158,10 +1158,10 @@ export default function PaybackAnalysisPage() {
     fontWeight: 650,
     borderRadius: "8px",
     minHeight: 40,
-    bgcolor: d.action,
+    bgcolor: d.fill,
     color: "#fff",
     boxShadow: "none",
-    "&:hover": { bgcolor: d.actionHover, boxShadow: "none" },
+    "&:hover": { bgcolor: d.fillHover, boxShadow: "none" },
     "&.Mui-disabled": { bgcolor: d.border, color: d.muted },
   } as const;
 
@@ -1178,18 +1178,7 @@ export default function PaybackAnalysisPage() {
 
   // Show loading state
   if (configLoading) {
-    return (
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          minHeight: "400px",
-        }}
-      >
-        <CircularProgress sx={{ color: d.action }} />
-      </Box>
-    );
+    return <LoadingBlock shape="page" />;
   }
 
   // Show error state

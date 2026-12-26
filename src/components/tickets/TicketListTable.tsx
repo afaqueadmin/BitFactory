@@ -19,6 +19,7 @@ import { TicketListItem } from "@/lib/hooks/useTickets";
 import { TicketStatusBadge, TicketPriorityBadge } from "./TicketBadges";
 import { SimulatedAccountTag, TicketCategoryLabel } from "./TicketBadges";
 import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
 
 interface TicketListTableProps {
   tickets: TicketListItem[];
@@ -49,9 +50,11 @@ export default function TicketListTable({
 
   if (loading) {
     return (
-      <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
-        <CircularProgress sx={daylight ? { color: d.action } : undefined} />
-      </Box>
+      <LoadingBlock>
+        <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
+          <CircularProgress sx={daylight ? { color: d.action } : undefined} />
+        </Box>
+      </LoadingBlock>
     );
   }
 

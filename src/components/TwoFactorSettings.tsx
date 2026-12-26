@@ -399,10 +399,10 @@ export default function TwoFactorSettings({
     fontWeight: 650,
     borderRadius: "8px",
     minHeight: 40,
-    bgcolor: d.action,
+    bgcolor: d.fill,
     color: "#fff",
     boxShadow: "none",
-    "&:hover": { bgcolor: d.actionHover, boxShadow: "none" },
+    "&:hover": { bgcolor: d.fillHover, boxShadow: "none" },
     "&.Mui-disabled": { bgcolor: d.border, color: d.muted },
   } as const;
 

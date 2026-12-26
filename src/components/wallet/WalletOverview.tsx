@@ -27,7 +27,8 @@ import WalletSubaccountCards from "@/components/wallet/WalletSubaccountCards";
 import GuildRewardWalletCard from "@/components/wallet/GuildRewardWalletCard";
 import { isGuildRole } from "@/lib/customerRoles";
 import Segmented, { SegmentedOption } from "@/components/daylight/Segmented";
-import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
+import { RADIUS_CARD, useDarkPortal, useDaylight } from "@/lib/daylight";
+import { deepBlue } from "@/lib/portal/theme";
 
 interface PoolBreakdown {
   totalEarnings: number;
@@ -236,6 +237,7 @@ export default function WalletOverview({
   heading,
 }: WalletOverviewProps) {
   const { d, darkMode, fonts } = useDaylight();
+  const darkPortal = useDarkPortal();
   const [summary, setSummary] = useState<EarningsSummary | null>(null);
   const [revenue24h, setRevenue24h] = useState<Revenue24h | null>(null);
   const [walletSubaccounts, setWalletSubaccounts] = useState<
@@ -539,9 +541,11 @@ export default function WalletOverview({
           mb: { xs: "18px", sm: "22px" },
           borderRadius: RADIUS_CARD,
           overflow: "hidden",
-          background: darkMode
-            ? d.skySoft
-            : "linear-gradient(110deg, #EDF8FF, #F0FAF6)",
+          background: darkPortal
+            ? deepBlue.gradient
+            : darkMode
+              ? d.skySoft
+              : "linear-gradient(110deg, #EDF8FF, #F0FAF6)",
           border: `1px solid ${darkMode ? d.borderSky : "#D7EAF3"}`,
         }}
       >

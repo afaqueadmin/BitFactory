@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
-import { Box, Typography, CircularProgress, Alert } from "@mui/material";
+import { Box, Typography, Alert } from "@mui/material";
 import { FearGreedData } from "@/hooks/useBtcMarketInsights";
 import { useDaylight } from "@/lib/daylight";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
 
 interface FearGreedGaugeProps {
   data: FearGreedData | null | undefined;
@@ -23,14 +24,10 @@ export default function FearGreedGauge({
   data,
   isLoading,
 }: FearGreedGaugeProps) {
-  const { d, fonts } = useDaylight();
+  const { d, fonts, darkMode } = useDaylight();
 
   if (isLoading) {
-    return (
-      <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-        <CircularProgress size={28} sx={{ color: d.action }} />
-      </Box>
-    );
+    return <LoadingBlock rows={4} />;
   }
 
   if (!data) {
@@ -66,7 +63,7 @@ export default function FearGreedGauge({
           sx={{
             fontFamily: fonts.heading,
             fontWeight: 750,
-            color: markerColor,
+            color: darkMode ? markerColor : d.text,
             fontSize: { xs: 32, sm: 40 },
             lineHeight: 1,
           }}
@@ -86,7 +83,7 @@ export default function FearGreedGauge({
             sx={{
               fontFamily: fonts.body,
               fontWeight: 700,
-              color: markerColor,
+              color: darkMode ? markerColor : d.text,
               fontSize: { xs: 12, sm: 13 },
             }}
           >

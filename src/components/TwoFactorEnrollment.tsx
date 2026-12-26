@@ -104,9 +104,9 @@ export default function TwoFactorEnrollment({
     fontWeight: 650,
     fontFamily: fonts.body,
     color: "#fff",
-    bgcolor: d.action,
+    bgcolor: d.fill,
     boxShadow: "none",
-    "&:hover": { bgcolor: d.actionHover, boxShadow: "none" },
+    "&:hover": { bgcolor: d.fillHover, boxShadow: "none" },
     "&.Mui-disabled": { bgcolor: d.border, color: d.muted },
   } as const;
 

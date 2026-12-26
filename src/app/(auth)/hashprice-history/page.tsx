@@ -36,13 +36,7 @@
  */
 
 import React, { useState, useMemo } from "react";
-import {
-  Box,
-  Typography,
-  CircularProgress,
-  Alert,
-  useMediaQuery,
-} from "@mui/material";
+import { Box, Typography, Skeleton, Alert, useMediaQuery } from "@mui/material";
 import {
   AreaChart,
   Area,
@@ -61,6 +55,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useSubaccountFilter } from "@/lib/contexts/subaccountFilter-context";
 import PillTab from "@/components/daylight/PillTab";
 import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
+import { DataAsOf } from "@/components/portal/ui";
 
 interface ChartData {
   date: string;
@@ -169,11 +165,7 @@ function HashpriceStatCard({
           color: value == null ? d.muted : (color ?? d.text),
         }}
       >
-        {isLoading ? (
-          <CircularProgress size={16} sx={{ color: d.action }} />
-        ) : (
-          (value ?? "Unavailable")
-        )}
+        {isLoading ? <Skeleton width="60%" /> : (value ?? "Unavailable")}
       </Typography>
       {!isLoading && value != null && caption ? (
         <Typography
@@ -216,7 +208,11 @@ export default function HashpriceHistoryPage() {
   const queryDays = selectedTimeframe === "1D" ? 2 : days;
 
   // Fetch live pool-wide hashprice (today's real-time value)
-  const { data: liveData, isLoading: isLiveLoading } = useQuery({
+  const {
+    data: liveData,
+    isLoading: isLiveLoading,
+    dataUpdatedAt,
+  } = useQuery({
     queryKey: ["pool-hashprice-live"],
     queryFn: async () => {
       const response = await fetch("/api/pool-hashprice-live");
@@ -343,8 +339,9 @@ export default function HashpriceHistoryPage() {
         >
           {isMobile
             ? "Your BTC hashprice from Luxor Mining"
-            : "Your subaccount hashprice from Luxor Mining (BTC per PH/s per day) • Current: LIVE real-time • Chart: Historical"}
+            : "Your subaccount hashprice from Luxor Mining (BTC per PH/s per day)"}
         </Typography>
+        <DataAsOf at={dataUpdatedAt} />
       </Box>
 
       {/* Statistics cards */}
@@ -456,26 +453,38 @@ export default function HashpriceHistoryPage() {
         <HashpriceStatCard
           label="Current Hashprice"
           isLoading={isLiveLoading}
-          value={formatHashprice(cardStatistics.current)}
+          value={
+            cardStatistics.current > 0
+              ? formatHashprice(cardStatistics.current)
+              : null
+          }
           source="Luxor · pool-hashprice-live"
         />
 
         <HashpriceStatCard
           label="Period Change"
-          isLoading={false}
-          value={`${cardStatistics.change >= 0 ? "+" : ""}${
-            isMobile
-              ? `${cardStatistics.changePercent.toFixed(2)}%`
-              : `${formatHashprice(cardStatistics.change)} (${cardStatistics.changePercent.toFixed(2)}%)`
-          }`}
+          isLoading={isLoading}
+          value={
+            hashpriceData.length === 0
+              ? null
+              : `${cardStatistics.change >= 0 ? "+" : ""}${
+                  isMobile
+                    ? `${cardStatistics.changePercent.toFixed(2)}%`
+                    : `${formatHashprice(cardStatistics.change)} (${cardStatistics.changePercent.toFixed(2)}%)`
+                }`
+          }
           color={cardStatistics.change >= 0 ? d.success : d.danger}
           source="Luxor · hashprice-history"
         />
 
         <HashpriceStatCard
           label="High / Low"
-          isLoading={false}
-          value={`${formatHashprice(cardStatistics.high)} / ${formatHashprice(cardStatistics.low)}`}
+          isLoading={isLoading}
+          value={
+            hashpriceData.length === 0
+              ? null
+              : `${formatHashprice(cardStatistics.high)} / ${formatHashprice(cardStatistics.low)}`
+          }
           source="Luxor · hashprice-history"
         />
 
@@ -552,28 +561,14 @@ export default function HashpriceHistoryPage() {
             <Typography
               sx={{ fontSize: 11, color: d.action, fontFamily: fonts.body }}
             >
-              📊 Data: {hashpriceData.length} days returned | Requested:{" "}
-              {queryDays} days |
-              {hashpriceData.length < queryDays
-                ? " ⚠️ Limited history"
-                : " ✓ Full period"}
+              Showing {hashpriceData.length} of {queryDays} days
+              {hashpriceData.length < queryDays && " (limited history)"}
             </Typography>
           </Box>
         )}
 
         {/* Loading state */}
-        {isLoading && (
-          <Box
-            sx={{
-              display: "flex",
-              justifyContent: "center",
-              alignItems: "center",
-              minHeight: "400px",
-            }}
-          >
-            <CircularProgress sx={{ color: d.action }} />
-          </Box>
-        )}
+        {isLoading && <LoadingBlock shape="block" height={400} />}
 
         {/* Error state */}
         {isError && (

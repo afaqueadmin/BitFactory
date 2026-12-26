@@ -51,7 +51,6 @@ import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
 // Past price and cost match PaybackHistoryChart 1:1 (the "Buy vs Mine"
 // chart this one continues); the forecast is light green so it reads as a
 // different, estimated series.
-const COLOR_COST = "#1976D2";
 const COLOR_PRICE = "#F59E0B";
 const COLOR_FORECAST = "#4CC38A";
 
@@ -351,6 +350,7 @@ function KpiCard({
 
 export default function BtcPriceForecastPage() {
   const { d, fonts } = useDaylight();
+  const costColor = d.action;
   const isMobile = useMediaQuery("(max-width:599.95px)");
   const [miner, setMiner] = useState<MinerModel>("S21PRO");
   const [os, setOs] = useState<OsVariant>("STOCK");
@@ -657,7 +657,7 @@ export default function BtcPriceForecastPage() {
             >
               {[
                 { color: COLOR_PRICE, label: "Past BTC price" },
-                { color: COLOR_COST, label: "Cost to mine" },
+                { color: costColor, label: "Cost to mine" },
                 { color: COLOR_FORECAST, label: "Predicted price" },
                 { color: COLOR_FORECAST, band: true, label: "Likely range" },
               ].map((item) => (
@@ -814,7 +814,7 @@ export default function BtcPriceForecastPage() {
                                 ]
                               : []),
                             {
-                              color: COLOR_COST,
+                              color: costColor,
                               label: "Cost to mine",
                               value: formatUsd(point.cost),
                               band: false,
@@ -908,10 +908,10 @@ export default function BtcPriceForecastPage() {
                     type="stepAfter"
                     dataKey="cost"
                     name="Cost to mine"
-                    stroke={COLOR_COST}
+                    stroke={costColor}
                     strokeWidth={2.5}
                     dot={false}
-                    activeDot={{ r: 5, fill: COLOR_COST }}
+                    activeDot={{ r: 5, fill: costColor }}
                     isAnimationActive={false}
                   />
                   <Line
@@ -1021,7 +1021,7 @@ export default function BtcPriceForecastPage() {
                         <Box component="td" sx={{ ...tdSx, color: d.muted }}>
                           {row.blockReward} BTC
                         </Box>
-                        <Box component="td" sx={{ ...tdSx, color: COLOR_COST }}>
+                        <Box component="td" sx={{ ...tdSx, color: costColor }}>
                           {formatUsd(row.productionCost)}
                         </Box>
                         <Box component="td" sx={{ ...tdSx, fontWeight: 700 }}>

@@ -24,10 +24,7 @@ import {
 import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
 import PanToolOutlinedIcon from "@mui/icons-material/PanToolOutlined";
 import { RADIUS_CARD, RADIUS_CONTROL, useDaylight } from "@/lib/daylight";
-import {
-  DaylightLoading,
-  useDaylightAdminSx,
-} from "@/components/daylight/AdminPage";
+import { useDaylightAdminSx } from "@/components/daylight/AdminPage";
 import { useRepairCharges } from "@/lib/hooks/useRepairCharges";
 import {
   REPAIR_SITES,
@@ -38,6 +35,7 @@ import {
   formatRepairPrice,
   formatRepairUsd,
 } from "@/lib/repairCharges";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
 
 // "31 Oct 2026"
 const formatUpdatedDate = (iso: string) =>
@@ -96,7 +94,7 @@ export default function RepairChargesPage() {
       </Box>
 
       {loading ? (
-        <DaylightLoading />
+        <LoadingBlock shape="block" height={340} />
       ) : error ? (
         <Alert severity="error">{error}</Alert>
       ) : (

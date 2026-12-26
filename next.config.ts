@@ -99,6 +99,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Development only: lets phones on the local Wi-Fi open the dev server.
+  allowedDevOrigins: ["192.168.100.*"],
   experimental: {
     optimizePackageImports: [
       "recharts",

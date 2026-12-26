@@ -34,6 +34,7 @@ export const useBinanceKlines = (timeframe: string = "24H") => {
     isLoading,
     error,
     isError,
+    dataUpdatedAt,
   } = useQuery<KlineData[]>({
     queryKey: ["binance-klines", timeframe],
     queryFn: async () => {
@@ -77,6 +78,7 @@ export const useBinanceKlines = (timeframe: string = "24H") => {
     isLoading,
     error: error instanceof Error ? error.message : null,
     isError,
+    dataUpdatedAt,
     timeframeConfig: config,
   };
 };

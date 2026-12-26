@@ -20,7 +20,6 @@ import {
   Button,
   Grid as MuiGrid,
   Avatar,
-  CircularProgress,
   Dialog,
   DialogContent,
   Fade,
@@ -34,6 +33,7 @@ import { useUser } from "@/lib/hooks/useUser";
 import { isCustomerRole } from "@/lib/customerRoles";
 import { useSecondaryLoginRequests } from "@/lib/hooks/useSecondaryLoginRequests";
 import RequestSecondaryLoginModal from "@/components/RequestSecondaryLoginModal";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
 
 // Create a Grid component that includes the 'item' prop
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -222,18 +222,7 @@ export default function AccountSettings() {
   };
 
   if (loading) {
-    return (
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          minHeight: "60vh",
-        }}
-      >
-        <CircularProgress sx={{ color: d.action }} />
-      </Box>
-    );
+    return <LoadingBlock shape="page" />;
   }
 
   return (
@@ -287,7 +276,8 @@ export default function AccountSettings() {
                   height: { xs: 100, sm: 120, md: 140 },
                   mx: "auto",
                   mb: 2,
-                  bgcolor: d.action,
+                  bgcolor: d.fill,
+                  color: "#fff",
                   fontSize: { xs: "2.5rem", sm: "3rem", md: "3.5rem" },
                   fontFamily: fonts.heading,
                   border: `4px solid ${d.surface}`,
@@ -567,10 +557,10 @@ export default function AccountSettings() {
                           fontFamily: fonts.body,
                           fontWeight: 650,
                           borderRadius: "8px",
-                          bgcolor: d.action,
+                          bgcolor: d.fill,
                           boxShadow: "none",
                           "&:hover": {
-                            bgcolor: d.actionHover,
+                            bgcolor: d.fillHover,
                             boxShadow: "none",
                           },
                         }}
@@ -784,10 +774,10 @@ export default function AccountSettings() {
                       fontFamily: fonts.body,
                       fontWeight: 650,
                       borderRadius: "8px",
-                      bgcolor: d.action,
+                      bgcolor: d.fill,
                       color: "#fff",
                       boxShadow: "none",
-                      "&:hover": { bgcolor: d.actionHover, boxShadow: "none" },
+                      "&:hover": { bgcolor: d.fillHover, boxShadow: "none" },
                       "&.Mui-disabled": { bgcolor: d.border, color: d.muted },
                     }}
                   >

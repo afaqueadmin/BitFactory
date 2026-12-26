@@ -17,7 +17,6 @@ import {
   Box,
   Container,
   Typography,
-  CircularProgress,
   Alert,
   Paper,
   Divider,
@@ -49,13 +48,14 @@ import RefreshIcon from "@mui/icons-material/Refresh";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import GroupIcon from "@mui/icons-material/Group";
 import SpeedIcon from "@mui/icons-material/Speed";
-import GradientStatCard from "@/components/GradientStatCard";
+import StatCard from "@/components/daylight/StatCard";
 import {
   ActiveWorkersResponse,
   HashrateEfficiencyResponse,
   Workspace,
   WorkersResponse,
 } from "@/lib/luxor";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
 
 /**
  * Response structure from the /api/luxor proxy route
@@ -263,25 +263,11 @@ export default function LuxorPage() {
   // ============================================================================
 
   if (state.loading && !state.activeWorkers) {
-    return (
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          minHeight: "100vh",
-        }}
-      >
-        <CircularProgress />
-      </Box>
-    );
+    return <LoadingBlock shape="page" />;
   }
 
   return (
-    <Box
-      component="main"
-      sx={{ py: 4, backgroundColor: "background.default", minHeight: "100vh" }}
-    >
+    <Box>
       <Container maxWidth="xl">
         {/* Page Header */}
         <Box
@@ -432,7 +418,7 @@ export default function LuxorPage() {
             }}
           >
             <Box>
-              <GradientStatCard
+              <StatCard
                 title="Total Active Workers"
                 value={
                   state.activeWorkers.active_workers.length > 0
@@ -443,34 +429,34 @@ export default function LuxorPage() {
                       )
                     : "0"
                 }
-                gradient="linear-gradient(135deg, #00C6FF 0%, #0072FF 100%)"
+                tone="sky"
                 icon={<GroupIcon fontSize="small" />}
               />
             </Box>
 
             <Box>
-              <GradientStatCard
+              <StatCard
                 title="Currency"
                 value={state.activeWorkers.currency_type}
-                gradient="linear-gradient(135deg, #FFB300 0%, #FFCA28 100%)"
+                tone="sky"
                 icon={<TrendingUpIcon fontSize="small" />}
               />
             </Box>
 
             <Box>
-              <GradientStatCard
+              <StatCard
                 title="Time Period"
                 value={state.activeWorkers.tick_size.toUpperCase()}
-                gradient="linear-gradient(135deg, #00BFA6 0%, #1DE9B6 100%)"
+                tone="sky"
                 icon={<SpeedIcon fontSize="small" />}
               />
             </Box>
 
             <Box>
-              <GradientStatCard
+              <StatCard
                 title="Data Points"
                 value={String(state.activeWorkers.active_workers.length)}
-                gradient="linear-gradient(135deg, #2196F3 0%, #21CBF3 100%)"
+                tone="sky"
                 icon={<GroupIcon fontSize="small" />}
               />
             </Box>

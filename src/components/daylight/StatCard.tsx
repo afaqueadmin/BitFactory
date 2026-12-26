@@ -46,7 +46,7 @@ export default function StatCard({
     mint: { bg: d.mint, border: d.borderMint, icon: d.success },
     amber: { bg: d.amber, border: d.borderAmber, icon: d.warning },
     danger: { bg: d.dangerSoft, border: d.borderDanger, icon: d.danger },
-  }[tone];
+  }[d.monoStats && tone !== "danger" ? "sky" : tone];
 
   return (
     <Box
@@ -102,7 +102,7 @@ export default function StatCard({
           component="p"
           sx={{
             fontFamily: fonts.heading,
-            fontWeight: 750,
+            fontWeight: fonts.displayWeight,
             fontSize: { xs: 24, sm: 28 },
             lineHeight: 1.4,
             letterSpacing: { xs: "-.8px", sm: "-1px" },

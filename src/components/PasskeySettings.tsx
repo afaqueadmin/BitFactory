@@ -517,10 +517,10 @@ export default function PasskeySettings({
     fontWeight: 650,
     borderRadius: "8px",
     minHeight: 40,
-    bgcolor: d.action,
+    bgcolor: d.fill,
     color: "#fff",
     boxShadow: "none",
-    "&:hover": { bgcolor: d.actionHover, boxShadow: "none" },
+    "&:hover": { bgcolor: d.fillHover, boxShadow: "none" },
   } as const;
 
   const headerCellSx = {

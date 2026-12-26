@@ -306,9 +306,9 @@ export default function WalletPage() {
                 fontWeight: 600,
                 textTransform: "none",
                 fontFamily: fonts.body,
-                bgcolor: d.action,
+                bgcolor: d.fill,
                 boxShadow: "none",
-                "&:hover": { bgcolor: d.actionHover, boxShadow: "none" },
+                "&:hover": { bgcolor: d.fillHover, boxShadow: "none" },
                 [MQ.mobile]: { minHeight: 44 },
               }}
             >

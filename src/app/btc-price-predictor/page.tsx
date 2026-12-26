@@ -26,6 +26,7 @@ import NewsFeed from "@/components/btc-predictor/NewsFeed";
 import PolymarketEmbed from "@/components/btc-predictor/PolymarketEmbed";
 import { SubaccountFilterProvider } from "@/lib/contexts/subaccountFilter-context";
 import { HEADER_HEIGHT, MQ, RADIUS_CARD, useDaylight } from "@/lib/daylight";
+import { DataAsOf } from "@/components/portal/ui";
 
 function SectionHeading({
   icon,
@@ -92,7 +93,7 @@ export default function BTCPricePredictorPage() {
 
   return (
     <SubaccountFilterProvider>
-      <Box sx={{ minHeight: "100vh", bgcolor: d.canvas }}>
+      <Box sx={{ minHeight: "100vh" }}>
         <AppBarComponent />
         <Box
           component="main"
@@ -136,6 +137,7 @@ export default function BTCPricePredictorPage() {
                 Live price, market sentiment, prediction markets, and news for
                 Bitcoin — all in one place.
               </Typography>
+              <DataAsOf at={insights?.timestamp} />
             </Box>
 
             <LivePriceHeader />

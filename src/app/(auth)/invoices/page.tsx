@@ -42,6 +42,8 @@ import DownloadOutlinedIcon from "@mui/icons-material/DownloadOutlined";
 import { useState } from "react";
 import { useMemos } from "@/lib/hooks/admin/useMemos";
 import { RADIUS_CARD, useDaylight, DaylightPalette } from "@/lib/daylight";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
+import { DataAsOf } from "@/components/portal/ui";
 
 interface InvoicesResponse {
   pagination: {
@@ -83,6 +85,7 @@ export default function InvoicesPage() {
     data: invoicesResponse,
     isLoading: invoicesLoading,
     error: invoicesError,
+    dataUpdatedAt,
   } = useQuery<InvoicesResponse>({
     queryKey: ["invoices", user?.id, page, rowsPerPage],
     queryFn: async () => {
@@ -231,6 +234,7 @@ export default function InvoicesPage() {
           >
             View and manage your invoices.
           </Typography>
+          <DataAsOf at={dataUpdatedAt} />
         </Box>
 
         <Button
@@ -294,8 +298,8 @@ export default function InvoicesPage() {
             <TableBody>
               {invoicesLoading ? (
                 <TableRow>
-                  <TableCell colSpan={9} sx={{ textAlign: "center", py: 4 }}>
-                    <CircularProgress size={24} sx={{ color: d.action }} />
+                  <TableCell colSpan={9} sx={{ p: 0 }}>
+                    <LoadingBlock />
                   </TableCell>
                 </TableRow>
               ) : invoicesError ? (
@@ -380,7 +384,10 @@ export default function InvoicesPage() {
                             fontVariantNumeric: "tabular-nums",
                           }}
                         >
-                          ${Number(invoice.totalAmount).toFixed(2)}
+                          {Number(invoice.totalAmount).toLocaleString("en-US", {
+                            style: "currency",
+                            currency: "USD",
+                          })}
                         </Typography>
                       </TableCell>
                       <TableCell

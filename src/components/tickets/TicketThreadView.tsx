@@ -34,6 +34,7 @@ import {
 } from "@/lib/constants/tickets";
 import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
 import { isCustomerRole } from "@/lib/customerRoles";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
 
 interface TicketThreadViewProps {
   ticketId: string;
@@ -93,9 +94,11 @@ export default function TicketThreadView({
 
   if (loading) {
     return (
-      <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
-        <CircularProgress sx={daylight ? { color: d.action } : undefined} />
-      </Box>
+      <LoadingBlock shape="page">
+        <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
+          <CircularProgress sx={daylight ? { color: d.action } : undefined} />
+        </Box>
+      </LoadingBlock>
     );
   }
 
@@ -388,10 +391,10 @@ export default function TicketThreadView({
     fontWeight: 650,
     borderRadius: "8px",
     minHeight: 40,
-    bgcolor: d.action,
+    bgcolor: d.fill,
     color: "#fff",
     boxShadow: "none",
-    "&:hover": { bgcolor: d.actionHover, boxShadow: "none" },
+    "&:hover": { bgcolor: d.fillHover, boxShadow: "none" },
     "&.Mui-disabled": { bgcolor: d.border, color: d.muted },
   } as const;
 

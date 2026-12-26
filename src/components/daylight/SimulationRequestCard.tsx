@@ -103,7 +103,7 @@ export default function SimulationRequestCard() {
         <Typography sx={{ fontSize: 13, color: d.muted, mt: "4px" }}>
           {status === "pending"
             ? "Your request for a simulated account has been sent. We'll email you as soon as it's ready."
-            : "Request a simulated account: your dashboard will show a real BitFactory miner's performance and earnings from today, with a simulated balance. No payment needed."}
+            : "Request a simulated account: your Home page will show a real BitFactory miner's performance and earnings from today, with a simulated balance. No payment needed."}
         </Typography>
         {status === "declined" && (
           <Typography sx={{ fontSize: 12, color: d.muted, mt: "4px" }}>
@@ -141,9 +141,9 @@ export default function SimulationRequestCard() {
             fontWeight: 650,
             fontFamily: fonts.body,
             color: "#fff",
-            bgcolor: d.action,
+            bgcolor: d.fill,
             boxShadow: "none",
-            "&:hover": { bgcolor: d.actionHover, boxShadow: "none" },
+            "&:hover": { bgcolor: d.fillHover, boxShadow: "none" },
             "&.Mui-disabled": { bgcolor: d.border, color: d.muted },
           }}
         >

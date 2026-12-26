@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
-import { Box, Typography, Chip, CircularProgress, Alert } from "@mui/material";
+import { Box, Typography, Chip, Alert } from "@mui/material";
 import { CoinGeckoData } from "@/hooks/useBtcMarketInsights";
 import { useDaylight } from "@/lib/daylight";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
 
 interface CoinGeckoStatsCardProps {
   data: CoinGeckoData | null | undefined;
@@ -27,6 +28,7 @@ const ChangeChip = ({
   value: number | null;
   fontFamily: string;
 }) => {
+  const { d } = useDaylight();
   if (value == null) return null;
   const isUp = value >= 0;
   return (
@@ -37,8 +39,8 @@ const ChangeChip = ({
         fontFamily,
         fontWeight: 700,
         fontSize: { xs: 10, sm: 11 },
-        color: "#fff",
-        backgroundColor: isUp ? "#4caf50" : "#f44336",
+        color: isUp ? d.success : d.danger,
+        backgroundColor: isUp ? d.mint : d.dangerSoft,
         height: 24,
       }}
     />
@@ -52,11 +54,7 @@ export default function CoinGeckoStatsCard({
   const { d, fonts } = useDaylight();
 
   if (isLoading) {
-    return (
-      <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-        <CircularProgress size={28} sx={{ color: d.action }} />
-      </Box>
-    );
+    return <LoadingBlock rows={4} />;
   }
 
   if (!data) {
@@ -225,14 +223,14 @@ export default function CoinGeckoStatsCard({
               backgroundColor: d.border,
             }}
           >
-            <Box sx={{ width: `${upVotes}%`, backgroundColor: "#4caf50" }} />
-            <Box sx={{ width: `${downVotes}%`, backgroundColor: "#f44336" }} />
+            <Box sx={{ width: `${upVotes}%`, backgroundColor: d.success }} />
+            <Box sx={{ width: `${downVotes}%`, backgroundColor: d.danger }} />
           </Box>
           <Box
             sx={{ display: "flex", justifyContent: "space-between", mt: "4px" }}
           >
             <Typography
-              sx={{ color: "#257451", fontWeight: 700, fontSize: 11 }}
+              sx={{ color: d.success, fontWeight: 700, fontSize: 11 }}
             >
               {upVotes.toFixed(0)}% Bullish
             </Typography>

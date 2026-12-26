@@ -2,6 +2,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
 import {
   BarChart,
   Bar,
@@ -417,25 +418,27 @@ export default function MiningEarningsChart({
 
       {/* Loading State */}
       {loading && (
-        <Box
-          sx={{
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "center",
-            alignItems: "center",
-            height: chartHeight,
-            gap: 1.5,
-          }}
-        >
-          <CircularProgress
-            size={36}
-            thickness={4}
-            sx={daylight ? { color: d.action } : undefined}
-          />
-          <Typography variant="caption" color="text.secondary">
-            Loading mining performance...
-          </Typography>
-        </Box>
+        <LoadingBlock shape="block" height={chartHeight}>
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "center",
+              alignItems: "center",
+              height: chartHeight,
+              gap: 1.5,
+            }}
+          >
+            <CircularProgress
+              size={36}
+              thickness={4}
+              sx={daylight ? { color: d.action } : undefined}
+            />
+            <Typography variant="caption" color="text.secondary">
+              Loading mining performance...
+            </Typography>
+          </Box>
+        </LoadingBlock>
       )}
 
       {/* Error State */}

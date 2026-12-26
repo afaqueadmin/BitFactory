@@ -42,13 +42,7 @@
  */
 
 import React, { useState, useMemo } from "react";
-import {
-  Box,
-  Typography,
-  CircularProgress,
-  Alert,
-  useMediaQuery,
-} from "@mui/material";
+import { Box, Typography, Alert, useMediaQuery } from "@mui/material";
 import {
   Line,
   XAxis,
@@ -69,6 +63,8 @@ import { fetchLiveBtc24hStats } from "@/lib/services/btcPriceService";
 import StatCard from "@/components/daylight/StatCard";
 import PillTab from "@/components/daylight/PillTab";
 import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
+import { DataAsOf } from "@/components/portal/ui";
 
 interface ChartData {
   timestamp: number;
@@ -139,7 +135,7 @@ export default function BtcPriceHistoryPage() {
   const [currentPrice, setCurrentPrice] = useState(0);
   const [change24h, setChange24h] = useState(0);
   const [changePercent24h, setChangePercent24h] = useState(0);
-  const { klines, isLoading, isError, error } =
+  const { klines, isLoading, isError, error, dataUpdatedAt } =
     useBinanceKlines(selectedTimeframe);
 
   // Fetch live current price and 24h stats with resilient multi-provider fallback
@@ -239,6 +235,7 @@ export default function BtcPriceHistoryPage() {
         >
           Real-time BTC/USDT price data from Binance.
         </Typography>
+        <DataAsOf at={dataUpdatedAt} />
       </Box>
 
       {/* KPI cards */}
@@ -335,18 +332,7 @@ export default function BtcPriceHistoryPage() {
         </Box>
 
         {/* Loading state */}
-        {isLoading && (
-          <Box
-            sx={{
-              display: "flex",
-              justifyContent: "center",
-              alignItems: "center",
-              minHeight: "400px",
-            }}
-          >
-            <CircularProgress sx={{ color: d.action }} />
-          </Box>
-        )}
+        {isLoading && <LoadingBlock shape="block" height={400} />}
 
         {/* Error state */}
         {isError && (

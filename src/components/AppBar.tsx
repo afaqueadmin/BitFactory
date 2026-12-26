@@ -1,31 +1,30 @@
 "use client";
 
 /**
- * Client navigation - BitFactory Daylight theme (v1.3).
+ * Client navigation.
  *
- * - >= 700px: fixed left sidebar (brand, user card, grouped navigation, help
- *   card) plus a slim 76px top bar (breadcrumb, theme toggle, account menu).
- *   The page is shifted right with a body padding so every page that renders
- *   this component keeps its own layout untouched.
- * - < 700px: 72px mobile top bar plus bottom navigation; the "Menu" tab opens
- *   the full navigation drawer.
+ * - >= 700px: fixed blue sidebar plus a slim top bar. The page is shifted
+ *   right with a body padding so pages keep their own layout.
+ * - < 700px: mobile top bar plus bottom navigation; "Menu" opens the drawer.
  */
 
 import React, { useState } from "react";
 import {
   AppBar,
+  Box,
   ButtonBase,
+  Checkbox,
+  CircularProgress,
+  Divider,
   Drawer,
-  Toolbar,
+  GlobalStyles,
   IconButton,
-  Menu,
-  MenuItem,
   ListItemIcon,
   ListItemText,
-  Checkbox,
-  Box,
-  CircularProgress,
-  GlobalStyles,
+  Menu,
+  MenuItem,
+  Switch,
+  Toolbar,
 } from "@mui/material";
 import MenuRoundedIcon from "@mui/icons-material/MenuRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
@@ -34,55 +33,53 @@ import CheckIcon from "@mui/icons-material/Check";
 import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
 import DarkModeIcon from "@mui/icons-material/DarkModeOutlined";
 import LightModeIcon from "@mui/icons-material/LightModeOutlined";
-import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
+import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import MemoryOutlinedIcon from "@mui/icons-material/MemoryOutlined";
 import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
-import SwapHorizOutlinedIcon from "@mui/icons-material/SwapHorizOutlined";
 import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
-import CurrencyBitcoinIcon from "@mui/icons-material/CurrencyBitcoin";
-import InsightsOutlinedIcon from "@mui/icons-material/InsightsOutlined";
-import TrendingUpOutlinedIcon from "@mui/icons-material/TrendingUpOutlined";
-import ShowChartOutlinedIcon from "@mui/icons-material/ShowChartOutlined";
-import SavingsOutlinedIcon from "@mui/icons-material/SavingsOutlined";
-import BuildOutlinedIcon from "@mui/icons-material/BuildOutlined";
-import SupportAgentOutlinedIcon from "@mui/icons-material/SupportAgentOutlined";
-import HelpOutlineRoundedIcon from "@mui/icons-material/HelpOutlineRounded";
-import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
-import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
-import { isGuildRole, isReadOnlyRole } from "@/lib/customerRoles";
-import RelationshipManagerCard from "@/components/daylight/RelationshipManagerCard";
-import { useRelationshipManager } from "@/lib/hooks/useRelationshipManager";
-import { useAuth } from "@/lib/contexts/auth-context";
-import { useSubaccountFilter } from "@/lib/contexts/subaccountFilter-context";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-
-import { useTheme } from "@/app/theme-provider";
 import { useQuery } from "@tanstack/react-query";
+import type { Invoice } from "@prisma/client";
+import { isReadOnlyRole } from "@/lib/customerRoles";
+import RelationshipManagerCard from "@/components/daylight/RelationshipManagerCard";
+import { usePortal } from "@/components/portal/PortalProvider";
+import PortalNav, {
+  currentPageLabel,
+  trackTab,
+} from "@/components/portal/PortalNav";
+import { useRelationshipManager } from "@/lib/hooks/useRelationshipManager";
+import { useAuth } from "@/lib/contexts/auth-context";
+import { useSubaccountFilter } from "@/lib/contexts/subaccountFilter-context";
 import { useUser } from "@/lib/hooks/useUser";
-import { Invoice } from "@prisma/client";
+import { useTheme } from "@/app/theme-provider";
 import {
+  DaylightOverrideContext,
   HEADER_HEIGHT,
   MQ,
   focusRing,
-  logoFilter,
   sidebarWidthStyles,
   useDaylight,
 } from "@/lib/daylight";
+import { deepBlue, portalDark, portalFonts } from "@/lib/portal/theme";
 
-/** Height of the mobile bottom navigation (guide §7 / preview). */
 const BOTTOM_NAV_HEIGHT = 72;
 const SAFE_BOTTOM = "env(safe-area-inset-bottom, 0px)";
-/** Viewport heights at which the desktop sidebar tightens its spacing. */
-const SHORT = "@media (max-height: 820px)";
-const VERY_SHORT = "@media (max-height: 700px)";
 
-interface NavLink {
-  href: string;
-  label: string;
-  icon: React.ReactNode;
-}
+/** The sidebar and drawer are deep blue in light mode too. */
+const DEEP_BLUE_SCOPE = { d: portalDark, fonts: portalFonts };
+
+const MOBILE_TABS = [
+  { href: "/dashboard", label: "Home", icon: <HomeOutlinedIcon /> },
+  { href: "/miners", label: "Miners", icon: <MemoryOutlinedIcon /> },
+  {
+    href: "/wallet",
+    label: "Wallet",
+    icon: <AccountBalanceWalletOutlinedIcon />,
+  },
+  { href: "/invoices", label: "Invoices", icon: <ReceiptLongOutlinedIcon /> },
+];
 
 const getInitials = (name?: string | null) => {
   const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
@@ -92,79 +89,11 @@ const getInitials = (name?: string | null) => {
   return (first + last).toUpperCase();
 };
 
-// Sidebar groups ("Menu" and "Market & tools" sections).
-const mainLinks: NavLink[] = [
-  {
-    href: "/dashboard",
-    label: "Dashboard",
-    icon: <SpaceDashboardOutlinedIcon />,
-  },
-  { href: "/miners", label: "Miners", icon: <MemoryOutlinedIcon /> },
-  {
-    href: "/wallet",
-    label: "Wallet",
-    icon: <AccountBalanceWalletOutlinedIcon />,
-  },
-  {
-    href: "/transaction",
-    label: "Transactions",
-    icon: <SwapHorizOutlinedIcon />,
-  },
-  { href: "/invoices", label: "Invoices", icon: <ReceiptLongOutlinedIcon /> },
-];
-
-const toolLinks: NavLink[] = [
-  {
-    href: "/btc-price-history",
-    label: "BTC Price History",
-    icon: <CurrencyBitcoinIcon />,
-  },
-  {
-    href: "/btc-price-predictor",
-    label: "BTC Market Sentiments",
-    icon: <InsightsOutlinedIcon />,
-  },
-  {
-    href: "/btc-price-forecast",
-    label: "BTC Price Predictor",
-    icon: <TrendingUpOutlinedIcon />,
-  },
-  {
-    href: "/hashprice-history",
-    label: "Hash Rewards",
-    icon: <ShowChartOutlinedIcon />,
-  },
-  {
-    href: "/payback-analysis",
-    label: "Payback Analysis",
-    icon: <SavingsOutlinedIcon />,
-  },
-  {
-    href: "/repair-charges",
-    label: "Repair Charges",
-    icon: <BuildOutlinedIcon />,
-  },
-  { href: "/faq", label: "FAQ", icon: <HelpOutlineRoundedIcon /> },
-];
-
-// Guild accounts get a "Guild" entry (members, split, reward wallets).
-const guildLink: NavLink = {
-  href: "/guild",
-  label: "Guild",
-  icon: <GroupsOutlinedIcon />,
-};
-
-const allLinks = [...mainLinks, guildLink, ...toolLinks];
-
-// Primary destinations for the mobile bottom navigation; everything else is
-// reachable through the "Menu" tab, which opens the full drawer.
-const mobileTabs = mainLinks.filter((l) =>
-  ["/dashboard", "/miners", "/wallet", "/invoices"].includes(l.href),
-);
-
 export default function AppBarComponent() {
   const { darkMode, toggleDarkMode } = useTheme();
   const { d, fonts } = useDaylight();
+  const { animations, setAnimations, reducedMotion, snow, setSnow } =
+    usePortal();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [subaccountAnchorEl, setSubaccountAnchorEl] =
     useState<null | HTMLElement>(null);
@@ -176,7 +105,7 @@ export default function AppBarComponent() {
     selected: selectedSubaccounts,
     setSelected: setSelectedSubaccounts,
   } = useSubaccountFilter();
-  const pathname = usePathname(); // Get current path
+  const pathname = usePathname();
 
   const { user } = useUser();
   const { rm } = useRelationshipManager();
@@ -203,21 +132,8 @@ export default function AppBarComponent() {
     invoicesData?.invoices?.filter((inv: Invoice) => inv.status !== "PAID")
       .length || 0;
 
-  const handleMenu = (event: React.MouseEvent<HTMLElement>) => {
-    setAnchorEl(event.currentTarget);
-  };
-
-  const handleClose = () => {
-    setAnchorEl(null);
-  };
-
-  const handleSubaccountMenu = (event: React.MouseEvent<HTMLElement>) => {
-    setSubaccountAnchorEl(event.currentTarget);
-  };
-
-  const handleSubaccountMenuClose = () => {
-    setSubaccountAnchorEl(null);
-  };
+  const closeMenu = () => setAnchorEl(null);
+  const closeMobileNav = () => setMobileNavOpen(false);
 
   const toggleSubaccount = (authKey: string) => {
     if (selectedSubaccounts === "all") {
@@ -234,14 +150,6 @@ export default function AppBarComponent() {
     );
   };
 
-  const handleOpenMobileNav = () => {
-    setMobileNavOpen(true);
-  };
-
-  const handleCloseMobileNav = () => {
-    setMobileNavOpen(false);
-  };
-
   const handleLogout = async () => {
     try {
       setIsLoggingOut(true);
@@ -250,205 +158,110 @@ export default function AppBarComponent() {
       console.error("Logout failed:", error);
     } finally {
       setIsLoggingOut(false);
-      handleClose();
+      closeMenu();
     }
-  };
-
-  const trackTab = (href: string, label: string) => {
-    const tabKey = href.replace(/^\//, "") || "dashboard";
-    fetch("/api/activity/tab-visit", {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tabKey, tabName: label }),
-    }).catch(() => {});
   };
 
   const isActive = (href: string) =>
     pathname === href || pathname?.startsWith(`${href}/`);
 
-  const currentLabel =
-    allLinks.find((l) => isActive(l.href))?.label ?? "Dashboard";
-
   const initials = getInitials(user?.name);
-  const menuLinks = isGuildRole(user?.role)
-    ? [...mainLinks, guildLink]
-    : mainLinks;
   // Guildmembers are view-only: no support tickets.
   const canUseSupport = !isReadOnlyRole(user?.role);
 
-  /** "Invoices" unpaid counter - soft amber pill (guide: amber = attention). */
-  const countChip = () => (
-    <Box
-      component="span"
-      aria-label={`${unpaidCount} unpaid`}
-      sx={{
-        ml: "auto",
-        minWidth: 20,
-        px: "6px",
-        py: "1px",
-        borderRadius: "999px",
-        bgcolor: d.amber,
-        color: d.warning,
-        fontSize: 10,
-        fontWeight: 650,
-        lineHeight: 1.6,
-        textAlign: "center",
-      }}
-    >
-      {unpaidCount}
-    </Box>
-  );
-
   const iconBtnSx = {
-    position: "relative",
-    width: 40,
-    height: 40,
+    width: 42,
+    height: 42,
     border: `1px solid ${d.border}`,
-    bgcolor: d.surface,
-    borderRadius: "10px",
+    borderRadius: "11px",
     color: d.muted,
-    "&:hover": { bgcolor: d.hover },
+    transition: "background-color .2s, color .2s",
+    "&:hover": { bgcolor: d.hover, color: d.text },
     "&:focus-visible": focusRing(d.action),
     [MQ.mobile]: { width: 44, height: 44 },
   } as const;
 
   const menuPaperSx = {
     mt: 1,
-    minWidth: 200,
-    borderRadius: "12px",
+    minWidth: 230,
     border: `1px solid ${d.border}`,
     bgcolor: d.surface,
-    backgroundImage: "none",
-    boxShadow: "0 8px 30px rgba(100,114,124,.13)",
-    fontFamily: fonts.body,
-    "& .MuiMenuItem-root": {
-      minHeight: 44,
-      px: 2,
-      fontFamily: fonts.body,
-      fontSize: 13,
-      fontWeight: 500,
-      color: d.text,
-      "&:hover": { bgcolor: d.hover },
-      "&.Mui-focusVisible": { bgcolor: d.skySoft },
-    },
+    "& .MuiMenuItem-root": { minHeight: 44, px: 2, color: d.text },
   } as const;
 
-  /** Brand mark. The source image has generous transparent padding, so
-   *  "cover" crops it to sit snugly in the given box. */
-  const logo = (width: number, height: number) => (
-    <Box sx={{ position: "relative", width, height, flexShrink: 0 }}>
+  /** The source image has generous transparent padding, so "cover" crops it
+   * to sit snugly in the given box. */
+  const logo = (width: number, height: number, onDark: boolean) => (
+    <Box sx={{ position: "relative", width, height, maxWidth: "100%" }}>
       <Image
         src="/BitfactoryLogo.webp"
         alt="BitFactory Logo"
         fill
         priority
         sizes={`${width}px`}
-        style={{ objectFit: "cover", filter: logoFilter(darkMode) }}
+        style={{
+          objectFit: "cover",
+          filter: onDark ? "brightness(2.4) saturate(.8)" : "none",
+        }}
       />
     </Box>
   );
 
-  const navLabel = (text: string, first = false) => (
+  const userCard = (
     <Box
-      component="p"
       sx={{
-        m: 0,
-        mt: first ? 0 : "22px",
-        mb: "6px",
-        [SHORT]: { mt: first ? 0 : "16px", mb: "4px" },
-        px: "15px",
-        fontSize: 10,
-        fontWeight: 700,
-        letterSpacing: ".17em",
-        textTransform: "uppercase",
-        color: d.muted,
+        display: "flex",
+        alignItems: "center",
+        gap: "11px",
+        p: "11px 12px",
+        mb: "18px",
+        bgcolor: "rgba(255,255,255,0.03)",
+        border: `1px solid ${deepBlue.border}`,
+        borderRadius: "12px",
+        minWidth: 0,
       }}
     >
-      {text}
-    </Box>
-  );
-
-  const navItem = (
-    link: NavLink,
-    {
-      minHeight,
-      onNavigate,
-    }: { minHeight?: number; onNavigate?: () => void } = {},
-  ) => {
-    // Desktop sidebar items (no explicit height) shrink on short screens so
-    // the whole sidebar fits without scrolling.
-    const inSidebar = minHeight === undefined;
-    const active = isActive(link.href);
-    return (
-      <ButtonBase
-        key={link.href}
-        component={Link}
-        href={link.href}
-        aria-current={active ? "page" : undefined}
-        onClick={() => {
-          trackTab(link.href, link.label);
-          onNavigate?.();
-        }}
+      <Box
+        aria-hidden
         sx={{
-          display: "flex",
-          width: "100%",
-          justifyContent: "flex-start",
-          gap: "12px",
-          minHeight: minHeight ?? 38,
-          px: "12px",
-          my: "4px",
-          lineHeight: 1.25,
-          borderRadius: "9px",
-          fontFamily: fonts.body,
-          fontSize: 13,
-          fontWeight: active ? 650 : 500,
-          textAlign: "left",
-          color: active ? d.action : d.muted,
-          bgcolor: active ? d.skySoft : "transparent",
-          "&:hover": { bgcolor: active ? d.skySoft : d.hover },
-          "&:focus-visible": focusRing(d.action),
-          "& > svg": { fontSize: 20, flexShrink: 0 },
-          ...(inSidebar && {
-            gap: "10px",
-            px: "10px",
-            // Keep every label on one line in the full-width sidebar; the
-            // narrower sidebars on smaller screens fall back to wrapping.
-            "& > .nav-label": {
-              minWidth: 0,
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-            },
-            [MQ.compact]: { "& > .nav-label": { whiteSpace: "normal" } },
-            [SHORT]: { minHeight: 34, my: "3px" },
-            [VERY_SHORT]: { minHeight: 30, my: "2px", fontSize: 12.5 },
-          }),
+          display: "grid",
+          placeItems: "center",
+          flexShrink: 0,
+          width: 34,
+          height: 34,
+          borderRadius: "50%",
+          bgcolor: "#0055AA",
+          color: "#fff",
+          fontSize: 12,
+          fontWeight: 600,
+          boxShadow: "none",
         }}
       >
-        {link.icon}
-        <span className="nav-label">{link.label}</span>
-        {link.href === "/invoices" && unpaidCount > 0 ? countChip() : null}
-      </ButtonBase>
-    );
-  };
-
-  const navGroups = (opts?: {
-    minHeight?: number;
-    onNavigate?: () => void;
-  }) => (
-    <>
-      {navLabel("Menu", true)}
-      {menuLinks.map((l) => navItem(l, opts))}
-      {navLabel("Market & tools")}
-      {toolLinks.map((l) => navItem(l, opts))}
-    </>
+        {initials || <AccountCircle fontSize="small" />}
+      </Box>
+      <Box
+        sx={{
+          minWidth: 0,
+          "& > div": {
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          },
+        }}
+      >
+        <Box sx={{ fontSize: 13, fontWeight: 600, color: deepBlue.text }}>
+          {user?.name || "Client account"}
+        </Box>
+        <Box sx={{ fontSize: 11, color: deepBlue.muted }}>
+          {user?.email ?? ""}
+        </Box>
+      </Box>
+    </Box>
   );
 
   return (
     <>
-      {/* Shift the page to make room for the sidebar; on phones reserve room
-          for the fixed bottom navigation instead. */}
+      {/* Make room for the sidebar, or for the bottom navigation on phones. */}
       <GlobalStyles
         styles={{
           body: sidebarWidthStyles("paddingLeft"),
@@ -457,207 +270,55 @@ export default function AppBarComponent() {
               paddingBottom: `calc(${BOTTOM_NAV_HEIGHT}px + ${SAFE_BOTTOM})`,
             },
           },
+          "@media print": { body: { paddingLeft: "0 !important" } },
         }}
       />
 
-      {/* Sidebar (>= 700px) */}
-      <Box
-        component="aside"
-        aria-label="Sidebar"
-        sx={{
-          position: "fixed",
-          top: 0,
-          bottom: 0,
-          left: 0,
-          display: "flex",
-          flexDirection: "column",
-          ...sidebarWidthStyles("width"),
-          [MQ.mobile]: { display: "none" },
-          // Spacing below compacts on short screens so everything fits; scrolling
-          // stays as a last resort on tiny windows but without a visible bar.
-          overflowY: "auto",
-          scrollbarWidth: "none",
-          "&::-webkit-scrollbar": { display: "none" },
-          p: "22px 12px 14px",
-          [SHORT]: { pt: "16px", pb: "10px" },
-          bgcolor: d.surface,
-          borderRight: `1px solid ${d.border}`,
-          zIndex: 1202,
-          fontFamily: fonts.body,
-          color: d.text,
-        }}
-      >
-        <Link
-          href="/dashboard"
-          aria-label="BitFactory dashboard"
-          style={{ display: "block", padding: "0 4px" }}
-        >
-          <Box
-            sx={{
-              position: "relative",
-              width: "100%",
-              maxWidth: 168,
-              aspectRatio: "168 / 52",
-            }}
-          >
-            <Image
-              src="/BitfactoryLogo.webp"
-              alt="BitFactory Logo"
-              fill
-              priority
-              sizes="168px"
-              style={{ objectFit: "cover", filter: logoFilter(darkMode) }}
-            />
-          </Box>
-        </Link>
-
-        {/* User card */}
+      <DaylightOverrideContext.Provider value={DEEP_BLUE_SCOPE}>
         <Box
+          component="aside"
+          aria-label="Sidebar"
           sx={{
+            position: "fixed",
+            top: 0,
+            bottom: 0,
+            left: 0,
             display: "flex",
-            alignItems: "center",
-            gap: "10px",
-            m: "18px 4px 18px",
-            p: "10px",
-            [SHORT]: { m: "12px 4px 12px", p: "7px 10px" },
-            bgcolor: d.canvas,
-            border: `1px solid ${d.border}`,
-            borderRadius: "10px",
-            fontSize: 12,
-            minWidth: 0,
+            flexDirection: "column",
+            ...sidebarWidthStyles("width"),
+            [MQ.mobile]: { display: "none" },
+            "@media print": { display: "none" },
+            overflowY: "auto",
+            scrollbarWidth: "none",
+            "&::-webkit-scrollbar": { display: "none" },
+            p: "22px 12px 14px",
+            background: deepBlue.sidebar,
+            borderRight: `1px solid ${deepBlue.border}`,
+            zIndex: 1202,
+            fontFamily: fonts.body,
+            color: deepBlue.text,
           }}
         >
-          <Box
-            aria-hidden
-            sx={{
-              display: "grid",
-              placeItems: "center",
-              flexShrink: 0,
-              width: 30,
-              height: 30,
-              borderRadius: "50%",
-              bgcolor: d.skySoft,
-              color: d.action,
-              fontSize: 11,
-              fontWeight: 650,
-            }}
+          <Link
+            href="/dashboard"
+            aria-label="BitFactory home"
+            style={{ display: "block", padding: "0 4px", marginBottom: 18 }}
           >
-            {initials || <AccountCircle fontSize="small" />}
+            {logo(168, 52, true)}
+          </Link>
+          {userCard}
+          <Box component="nav" aria-label="Primary">
+            <PortalNav role={user?.role} unpaidCount={unpaidCount} />
           </Box>
-          <Box sx={{ minWidth: 0 }}>
-            <Box
-              sx={{
-                fontWeight: 650,
-                color: d.text,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {user?.name || "Client account"}
-            </Box>
-            <Box
-              sx={{
-                fontSize: 10,
-                color: d.muted,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {user?.email ?? ""}
+          <Box sx={{ mt: "auto", pt: "18px" }}>
+            <RelationshipManagerCard compact />
+            <Box sx={{ px: "12px", fontSize: 11, color: deepBlue.muted }}>
+              © {new Date().getFullYear()} BitFactory
             </Box>
           </Box>
         </Box>
+      </DaylightOverrideContext.Provider>
 
-        <Box component="nav" aria-label="Primary" sx={{ flexShrink: 0 }}>
-          {navGroups()}
-        </Box>
-
-        {/* RM card + support button + footer */}
-        <Box sx={{ mt: "auto", pt: "14px", [SHORT]: { pt: "10px" } }}>
-          <RelationshipManagerCard compact />
-          {canUseSupport && (
-            <ButtonBase
-              component={Link}
-              href="/support"
-              aria-current={isActive("/support") ? "page" : undefined}
-              onClick={() => trackTab("/support", "Support")}
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                width: "calc(100% - 8px)",
-                minHeight: 44,
-                m: "0 4px 12px",
-                pl: "8px",
-                pr: "10px",
-                py: "6px",
-                [SHORT]: { mb: "8px", minHeight: 40 },
-                fontFamily: fonts.body,
-                fontSize: 12.5,
-                fontWeight: 650,
-                lineHeight: 1.25,
-                textAlign: "left",
-                color: d.action,
-                bgcolor: d.skySoft,
-                border: `1px solid ${d.borderSky}`,
-                borderRadius: "10px",
-                transition: "border-color .15s, box-shadow .15s",
-                "&:hover": {
-                  borderColor: d.action,
-                  boxShadow: "0 2px 8px rgba(20, 90, 140, .08)",
-                  "& .support-arrow": { transform: "translateX(3px)" },
-                },
-                "&:focus-visible": focusRing(d.action),
-              }}
-            >
-              <Box
-                aria-hidden
-                sx={{
-                  display: "grid",
-                  placeItems: "center",
-                  flexShrink: 0,
-                  width: 26,
-                  height: 26,
-                  borderRadius: "8px",
-                  bgcolor: d.surface,
-                  "& > svg": { fontSize: 17 },
-                }}
-              >
-                <SupportAgentOutlinedIcon />
-              </Box>
-              <Box
-                component="span"
-                sx={{
-                  flex: 1,
-                  minWidth: 0,
-                  // Wraps onto a second line on narrow sidebars rather than
-                  // cutting the label off.
-                  overflowWrap: "break-word",
-                }}
-              >
-                Contact support
-              </Box>
-              <ChevronRightRoundedIcon
-                className="support-arrow"
-                aria-hidden
-                sx={{
-                  fontSize: 18,
-                  flexShrink: 0,
-                  transition: "transform .15s",
-                  [MQ.compact]: { display: "none" },
-                }}
-              />
-            </ButtonBase>
-          )}
-          <Box sx={{ px: "12px", fontSize: 10, color: d.muted }}>
-            © {new Date().getFullYear()} BitFactory
-          </Box>
-        </Box>
-      </Box>
-
-      {/* Top bar: 76px on desktop (right of the sidebar), 72px mobile bar */}
       <AppBar
         position="fixed"
         elevation={0}
@@ -666,12 +327,16 @@ export default function AppBarComponent() {
           ...sidebarWidthStyles("left"),
           right: 0,
           width: "auto",
-          backgroundColor: d.surface,
-          backgroundImage: "none",
+          borderRadius: 0,
+          border: 0,
+          backgroundColor: darkMode
+            ? "rgba(10,15,21,0.94)"
+            : "rgba(255,255,255,0.95)",
           color: d.text,
           borderBottom: `1px solid ${d.border}`,
           boxShadow: "none",
           fontFamily: fonts.body,
+          "@media print": { display: "none" },
         }}
       >
         <Toolbar
@@ -680,7 +345,7 @@ export default function AppBarComponent() {
             height: HEADER_HEIGHT.mobile,
             minHeight: HEADER_HEIGHT.mobile,
             px: "18px",
-            gap: 1.5,
+            gap: 1.25,
             [MQ.desktop]: {
               height: HEADER_HEIGHT.desktop,
               minHeight: HEADER_HEIGHT.desktop,
@@ -689,7 +354,6 @@ export default function AppBarComponent() {
             "@media (min-width:1191px)": { px: "36px" },
           }}
         >
-          {/* Mobile: brand */}
           <Box
             sx={{
               display: "block",
@@ -699,14 +363,13 @@ export default function AppBarComponent() {
           >
             <Link
               href="/dashboard"
-              aria-label="BitFactory dashboard"
+              aria-label="BitFactory home"
               style={{ display: "block" }}
             >
-              {logo(132, 40)}
+              {logo(132, 40, darkMode)}
             </Link>
           </Box>
 
-          {/* Desktop: breadcrumb */}
           <Box
             component="nav"
             aria-label="Breadcrumb"
@@ -715,30 +378,25 @@ export default function AppBarComponent() {
               [MQ.desktop]: { display: "flex" },
               alignItems: "center",
               gap: "12px",
-              fontSize: 12,
+              fontSize: 13,
               color: d.muted,
               minWidth: 0,
             }}
           >
             <span>BitFactory</span>
             <span aria-hidden>/</span>
-            <Box
-              component="b"
-              aria-current="page"
-              sx={{ fontWeight: 500, color: d.text }}
-            >
-              {currentLabel}
+            <Box component="span" aria-current="page" sx={{ color: d.text }}>
+              {currentPageLabel(pathname)}
             </Box>
           </Box>
 
           <Box sx={{ flexGrow: 1 }} />
 
-          {/* Subaccount filter - only shown for CLIENT users with more than
-              one Luxor subaccount to pick from. */}
+          {/* Only for CLIENT users with more than one Luxor subaccount. */}
           {user?.role === "CLIENT" && availableSubaccounts.length > 1 && (
             <>
               <IconButton
-                onClick={handleSubaccountMenu}
+                onClick={(e) => setSubaccountAnchorEl(e.currentTarget)}
                 aria-label="Filter by subaccount"
                 aria-haspopup="menu"
                 aria-expanded={Boolean(subaccountAnchorEl)}
@@ -749,7 +407,7 @@ export default function AppBarComponent() {
               <Menu
                 anchorEl={subaccountAnchorEl}
                 open={Boolean(subaccountAnchorEl)}
-                onClose={handleSubaccountMenuClose}
+                onClose={() => setSubaccountAnchorEl(null)}
                 slotProps={{ paper: { sx: menuPaperSx } }}
               >
                 <MenuItem onClick={() => setSelectedSubaccounts("all")} dense>
@@ -785,7 +443,6 @@ export default function AppBarComponent() {
             </>
           )}
 
-          {/* Dark Mode Toggle */}
           <IconButton
             onClick={toggleDarkMode}
             aria-label={
@@ -796,21 +453,19 @@ export default function AppBarComponent() {
             {darkMode ? <LightModeIcon /> : <DarkModeIcon />}
           </IconButton>
 
-          {/* Account Menu */}
           <IconButton
-            onClick={handleMenu}
+            onClick={(e) => setAnchorEl(e.currentTarget)}
             aria-label="Account menu"
             aria-haspopup="menu"
             aria-expanded={Boolean(anchorEl)}
             sx={{
               ...iconBtnSx,
               borderRadius: "50%",
-              bgcolor: initials ? d.skySoft : d.surface,
+              bgcolor: d.skySoft,
               color: d.action,
               fontFamily: fonts.body,
-              fontSize: 12,
-              fontWeight: 650,
-              "&:hover": { bgcolor: initials ? d.skySoft : d.hover },
+              fontSize: 13,
+              fontWeight: 600,
             }}
           >
             {initials || <AccountCircle />}
@@ -819,10 +474,10 @@ export default function AppBarComponent() {
           <Menu
             anchorEl={anchorEl}
             open={Boolean(anchorEl)}
-            onClose={handleClose}
+            onClose={closeMenu}
             slotProps={{ paper: { sx: menuPaperSx } }}
           >
-            {/* Phones have no sidebar, so the RM card leads the account menu. */}
+            {/* Phones have no sidebar, so the RM card leads the menu. */}
             {rm && (
               <Box
                 sx={{
@@ -841,7 +496,7 @@ export default function AppBarComponent() {
               <MenuItem
                 component={Link}
                 href="/franchise/dashboard"
-                onClick={handleClose}
+                onClick={closeMenu}
               >
                 Franchise Dashboard
               </MenuItem>
@@ -849,30 +504,62 @@ export default function AppBarComponent() {
             <MenuItem
               component={Link}
               href="/account-settings"
-              onClick={handleClose}
+              onClick={closeMenu}
             >
               Account Settings
             </MenuItem>
             <MenuItem
               component={Link}
               href="/security-setting"
-              onClick={handleClose}
+              onClick={closeMenu}
             >
               Security Settings
             </MenuItem>
             {canUseSupport && (
-              <MenuItem component={Link} href="/support" onClick={handleClose}>
+              <MenuItem component={Link} href="/support" onClick={closeMenu}>
                 Support
               </MenuItem>
             )}
+            <Divider />
+            <MenuItem
+              role="menuitemcheckbox"
+              aria-checked={animations && !reducedMotion}
+              disabled={reducedMotion}
+              onClick={() => setAnimations(!animations)}
+            >
+              <ListItemText
+                secondary={
+                  reducedMotion ? "Off in your device settings" : undefined
+                }
+              >
+                Animations
+              </ListItemText>
+              <Switch
+                size="small"
+                checked={animations && !reducedMotion}
+                tabIndex={-1}
+                slotProps={{ input: { "aria-hidden": true } }}
+              />
+            </MenuItem>
+            <MenuItem
+              role="menuitemcheckbox"
+              aria-checked={snow}
+              disabled={reducedMotion || !animations}
+              onClick={() => setSnow(!snow)}
+            >
+              <ListItemText>Snow on Home</ListItemText>
+              <Switch
+                size="small"
+                checked={snow}
+                tabIndex={-1}
+                slotProps={{ input: { "aria-hidden": true } }}
+              />
+            </MenuItem>
+            <Divider />
             <MenuItem
               onClick={handleLogout}
               disabled={isLoggingOut}
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: 1,
-              }}
+              sx={{ gap: 1 }}
             >
               {isLoggingOut ? (
                 <>
@@ -887,73 +574,83 @@ export default function AppBarComponent() {
         </Toolbar>
       </AppBar>
 
-      {/* Mobile drawer: full navigation */}
       <Drawer
         anchor="left"
         open={mobileNavOpen}
-        onClose={handleCloseMobileNav}
+        onClose={closeMobileNav}
+        // Above the header (1201) and sidebar (1202).
+        sx={{ zIndex: 1300 }}
         slotProps={{
           paper: {
             sx: {
               width: "100%",
-              maxWidth: 280,
-              backgroundColor: d.surface,
-              backgroundImage: "none",
-              color: d.text,
-              borderRight: `1px solid ${d.border}`,
+              maxWidth: 300,
+              borderRadius: 0,
+              background: deepBlue.sidebar,
+              color: deepBlue.text,
+              borderRight: `1px solid ${deepBlue.border}`,
               fontFamily: fonts.body,
             },
           },
-          backdrop: { sx: { backgroundColor: "rgba(100,114,124,.22)" } },
         }}
       >
-        <Box
-          sx={{
-            px: 2,
-            height: HEADER_HEIGHT.mobile,
-            flexShrink: 0,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            borderBottom: `1px solid ${d.border}`,
-          }}
-        >
-          <Link
-            href="/dashboard"
-            onClick={handleCloseMobileNav}
-            aria-label="BitFactory dashboard"
-            style={{ display: "block" }}
+        <DaylightOverrideContext.Provider value={DEEP_BLUE_SCOPE}>
+          <Box
+            sx={{
+              px: 2,
+              height: HEADER_HEIGHT.mobile,
+              flexShrink: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
           >
-            {logo(132, 40)}
-          </Link>
-          <IconButton
-            onClick={handleCloseMobileNav}
-            aria-label="Close navigation menu"
-            sx={iconBtnSx}
-          >
-            <CloseRoundedIcon />
-          </IconButton>
-        </Box>
-
-        <Box
-          component="nav"
-          aria-label="All pages"
-          sx={{ p: 1.5, overflowY: "auto" }}
-        >
-          {navGroups({ minHeight: 44, onNavigate: handleCloseMobileNav })}
-          <Box sx={{ mt: "18px" }}>
-            <RelationshipManagerCard compact />
+            <Link
+              href="/dashboard"
+              onClick={closeMobileNav}
+              aria-label="BitFactory home"
+              style={{ display: "block" }}
+            >
+              {logo(132, 40, true)}
+            </Link>
+            <IconButton
+              onClick={closeMobileNav}
+              aria-label="Close navigation menu"
+              sx={{
+                ...iconBtnSx,
+                color: deepBlue.text,
+                borderColor: deepBlue.border,
+              }}
+            >
+              <CloseRoundedIcon />
+            </IconButton>
           </Box>
-        </Box>
+          <Box
+            component="nav"
+            aria-label="All pages"
+            sx={{ p: 1.5, overflowY: "auto" }}
+          >
+            {userCard}
+            <PortalNav
+              role={user?.role}
+              unpaidCount={unpaidCount}
+              touch
+              onNavigate={closeMobileNav}
+            />
+            <Box sx={{ mt: "18px" }}>
+              <RelationshipManagerCard compact />
+            </Box>
+          </Box>
+        </DaylightOverrideContext.Provider>
       </Drawer>
 
-      {/* Bottom navigation - phones only (< 700px) */}
       <Box
         component="nav"
         aria-label="Quick navigation"
         sx={{
           display: "none",
           [MQ.mobile]: { display: "flex" },
+          "@media print": { display: "none" },
           position: "fixed",
           left: 0,
           right: 0,
@@ -965,10 +662,9 @@ export default function AppBarComponent() {
           // Above page content, below the drawer/menus (which sit at 1300+).
           zIndex: 1200,
           justifyContent: "space-around",
-          fontFamily: fonts.body,
         }}
       >
-        {mobileTabs.map((tab) => {
+        {MOBILE_TABS.map((tab) => {
           const active = isActive(tab.href);
           return (
             <ButtonBase
@@ -981,12 +677,11 @@ export default function AppBarComponent() {
                 flex: 1,
                 flexDirection: "column",
                 gap: "4px",
-                minWidth: 56,
-                minHeight: 44,
                 fontFamily: fonts.body,
-                fontSize: 10,
-                fontWeight: active ? 650 : 500,
+                fontSize: 11,
+                fontWeight: active ? 600 : 500,
                 color: active ? d.action : d.muted,
+                boxShadow: active ? `inset 0 2px 0 ${d.action}` : "none",
                 "&:focus-visible": {
                   ...focusRing(d.action),
                   outlineOffset: "-3px",
@@ -1001,17 +696,16 @@ export default function AppBarComponent() {
                     aria-label={`${unpaidCount} unpaid`}
                     sx={{
                       position: "absolute",
-                      top: -6,
-                      right: -12,
-                      minWidth: 16,
+                      top: -5,
+                      right: -11,
+                      minWidth: 17,
                       px: "4px",
-                      borderRadius: "999px",
-                      bgcolor: d.amber,
-                      color: d.warning,
-                      border: `1px solid ${d.borderAmber}`,
-                      fontSize: 9,
-                      fontWeight: 700,
-                      lineHeight: "14px",
+                      borderRadius: 99,
+                      bgcolor: d.fill,
+                      color: "#fff",
+                      fontSize: 10,
+                      fontWeight: 600,
+                      lineHeight: "16px",
                       textAlign: "center",
                     }}
                   >
@@ -1024,17 +718,15 @@ export default function AppBarComponent() {
           );
         })}
         <ButtonBase
-          onClick={handleOpenMobileNav}
+          onClick={() => setMobileNavOpen(true)}
           aria-label="Open navigation menu"
           aria-haspopup="dialog"
           sx={{
             flex: 1,
             flexDirection: "column",
             gap: "4px",
-            minWidth: 56,
-            minHeight: 44,
             fontFamily: fonts.body,
-            fontSize: 10,
+            fontSize: 11,
             fontWeight: 500,
             color: d.muted,
             "&:focus-visible": {

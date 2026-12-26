@@ -31,6 +31,7 @@ import { SIM_INVOICE_ID } from "@/lib/simulation/config";
 import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
 import { useUser } from "@/lib/hooks/useUser";
 import { isReadOnlyRole } from "@/lib/customerRoles";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
 
 type RepairLineRow = {
   id: string;
@@ -200,11 +201,7 @@ export default function CustomerInvoiceDetailPage() {
   } as const;
 
   if (loading) {
-    return (
-      <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
-        <CircularProgress sx={{ color: d.action }} />
-      </Box>
-    );
+    return <LoadingBlock shape="page" />;
   }
 
   const alertSx = (tone: "error" | "warning") => ({

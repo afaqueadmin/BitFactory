@@ -31,6 +31,7 @@ import {
 import TwoFactorSettings from "@/components/TwoFactorSettings";
 import PasskeySettings from "@/components/PasskeySettings";
 import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
 
 // Create a Grid component that includes the 'item' prop
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -251,10 +252,10 @@ export default function SecuritySettingsPage() {
     fontFamily: fonts.body,
     fontWeight: 650,
     borderRadius: "8px",
-    bgcolor: d.action,
+    bgcolor: d.fill,
     color: "#fff",
     boxShadow: "none",
-    "&:hover": { bgcolor: d.actionHover, boxShadow: "none" },
+    "&:hover": { bgcolor: d.fillHover, boxShadow: "none" },
     "&.Mui-disabled": { bgcolor: d.border, color: d.muted },
   } as const;
 
@@ -281,18 +282,7 @@ export default function SecuritySettingsPage() {
   };
 
   if (loading) {
-    return (
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          minHeight: "60vh",
-        }}
-      >
-        <CircularProgress sx={{ color: d.action }} />
-      </Box>
-    );
+    return <LoadingBlock shape="page" />;
   }
 
   if (!userData) {

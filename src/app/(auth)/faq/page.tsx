@@ -358,12 +358,12 @@ export default function FaqPage() {
               fontSize: 12,
               minHeight: 42,
               borderRadius: "8px",
-              bgcolor: d.action,
+              bgcolor: d.fill,
               color: "#fff",
               boxShadow: "none",
               px: "16px",
               width: { xs: "100%", sm: "auto" },
-              "&:hover": { bgcolor: d.actionHover, boxShadow: "none" },
+              "&:hover": { bgcolor: d.fillHover, boxShadow: "none" },
             }}
           >
             Contact support

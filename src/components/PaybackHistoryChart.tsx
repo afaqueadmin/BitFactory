@@ -46,7 +46,8 @@ import {
   PaybackOsFilter,
 } from "@/lib/helpers/paybackChartHeading";
 import { calculateAverageMiningAdvantage } from "@/lib/helpers/paybackBaseCase";
-import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
+import { RADIUS_CARD, useDarkPortal, useDaylight } from "@/lib/daylight";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
 
 const RANGE_LABELS: Record<PaybackHistoryRange, string> = {
   "30D": "30D",
@@ -102,6 +103,10 @@ export default function PaybackHistoryChart({
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const { d, fonts } = useDaylight();
+  const darkPortal = useDarkPortal();
+  const stockColor = darkPortal ? d.action : COLOR_STOCK_OS;
+  const customColor = darkPortal ? d.success : COLOR_CUSTOM_OS;
+  const depreciationColor = darkPortal ? d.danger : COLOR_DEPRECIATION;
   const [range, setRange] = useState<PaybackHistoryRange>("30D");
 
   const heading = useMemo(
@@ -259,11 +264,11 @@ export default function PaybackHistoryChart({
                 border: `1px solid ${d.border}`,
               }),
               "&.Mui-selected": {
-                bgcolor: daylight ? d.action : "primary.main",
+                bgcolor: daylight ? d.fill : "primary.main",
                 color: "#fff",
-                borderColor: daylight ? d.action : undefined,
+                borderColor: daylight ? d.fill : undefined,
                 "&:hover": {
-                  bgcolor: daylight ? d.actionHover : "primary.dark",
+                  bgcolor: daylight ? d.fillHover : "primary.dark",
                 },
               },
             },
@@ -278,19 +283,21 @@ export default function PaybackHistoryChart({
       </Box>
 
       {isLoading && (
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-            height,
-          }}
-        >
-          <CircularProgress
-            size={36}
-            sx={daylight ? { color: d.action } : undefined}
-          />
-        </Box>
+        <LoadingBlock shape="block" height={height}>
+          <Box
+            sx={{
+              display: "flex",
+              justifyContent: "center",
+              alignItems: "center",
+              height,
+            }}
+          >
+            <CircularProgress
+              size={36}
+              sx={daylight ? { color: d.action } : undefined}
+            />
+          </Box>
+        </LoadingBlock>
       )}
 
       {!isLoading && isError && (
@@ -575,14 +582,14 @@ export default function PaybackHistoryChart({
                   type="monotone"
                   dataKey="stockOsBreakeven"
                   name="Stock OS Breakeven"
-                  stroke={COLOR_STOCK_OS}
+                  stroke={stockColor}
                   strokeWidth={2.5}
                   dot={false}
                   activeDot={{
                     r: 6,
                     stroke: "#FFFFFF",
                     strokeWidth: 2,
-                    fill: COLOR_STOCK_OS,
+                    fill: stockColor,
                   }}
                 />
               )}
@@ -593,14 +600,14 @@ export default function PaybackHistoryChart({
                   type="monotone"
                   dataKey="customOsBreakeven"
                   name="Custom OS Breakeven"
-                  stroke={COLOR_CUSTOM_OS}
+                  stroke={customColor}
                   strokeWidth={2.5}
                   dot={false}
                   activeDot={{
                     r: 6,
                     stroke: "#FFFFFF",
                     strokeWidth: 2,
-                    fill: COLOR_CUSTOM_OS,
+                    fill: customColor,
                   }}
                 />
               )}
@@ -611,7 +618,7 @@ export default function PaybackHistoryChart({
                   type="monotone"
                   dataKey="breakevenWithDepreciation"
                   name="Breakeven incl. Depreciation"
-                  stroke={COLOR_DEPRECIATION}
+                  stroke={depreciationColor}
                   strokeWidth={2.5}
                   strokeDasharray="6 4"
                   dot={false}
@@ -620,7 +627,7 @@ export default function PaybackHistoryChart({
                     r: 6,
                     stroke: "#FFFFFF",
                     strokeWidth: 2,
-                    fill: COLOR_DEPRECIATION,
+                    fill: depreciationColor,
                   }}
                 />
               )}

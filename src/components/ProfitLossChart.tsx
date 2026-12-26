@@ -20,7 +20,8 @@ import {
   Alert,
 } from "@mui/material";
 import { formatValue } from "@/lib/helpers/formatValue";
-import { RADIUS_CARD, useDaylight } from "@/lib/daylight";
+import { RADIUS_CARD, useDarkPortal, useDaylight } from "@/lib/daylight";
+import LoadingBlock from "@/components/daylight/LoadingBlock";
 
 interface ProfitLossTotals {
   electricityCostTotal: number;
@@ -65,6 +66,8 @@ export default function ProfitLossChart({
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const isDark = theme.palette.mode === "dark";
   const { d, fonts } = useDaylight();
+  // The default indigo is too dark to read on the portal's near-black cards.
+  const hardwareColor = useDarkPortal() ? "#9AA8F0" : COLOR_HARDWARE;
   const [data, setData] = useState<ProfitLossResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -133,7 +136,7 @@ export default function ProfitLossChart({
       value: electricityCost,
       color: COLOR_ELECTRICITY,
     },
-    { label: "Hardware Paid", value: hardwareCost, color: COLOR_HARDWARE },
+    { label: "Hardware Paid", value: hardwareCost, color: hardwareColor },
     {
       label: "Gross Profit",
       value: grossProfit,
@@ -183,12 +186,14 @@ export default function ProfitLossChart({
       </Typography>
 
       {loading ? (
-        <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-          <CircularProgress
-            size={28}
-            sx={daylight ? { color: d.action } : undefined}
-          />
-        </Box>
+        <LoadingBlock shape="block" height={260}>
+          <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+            <CircularProgress
+              size={28}
+              sx={daylight ? { color: d.action } : undefined}
+            />
+          </Box>
+        </LoadingBlock>
       ) : error ? (
         <Alert severity="error">{error}</Alert>
       ) : (
@@ -248,7 +253,7 @@ export default function ProfitLossChart({
                   variant="body1"
                   fontWeight="700"
                   sx={{
-                    color: card.color,
+                    color: d.monoStats && !isDark ? d.text : card.color,
                     fontSize: { xs: "0.9rem", sm: "1.05rem" },
                     mt: 0.25,
                     ...(daylight && { fontFamily: fonts.body }),
@@ -358,7 +363,7 @@ export default function ProfitLossChart({
                   dataKey="hardware"
                   name="Hardware"
                   stackId="row"
-                  fill={COLOR_HARDWARE}
+                  fill={hardwareColor}
                   radius={[0, 4, 4, 0]}
                   barSize={isMobile ? 26 : 34}
                   isAnimationActive={animate}
@@ -387,7 +392,7 @@ export default function ProfitLossChart({
           >
             {[
               { label: "Hosting Charges", color: COLOR_ELECTRICITY },
-              { label: "Hardware", color: COLOR_HARDWARE },
+              { label: "Hardware", color: hardwareColor },
               { label: "Revenue", color: COLOR_REVENUE },
             ].map((item) => (
               <Box

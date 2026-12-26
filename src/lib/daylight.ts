@@ -10,6 +10,7 @@
  * counterpart is provided to keep that toggle working.
  */
 
+import { createContext, useContext } from "react";
 import { Inter, Manrope } from "next/font/google";
 import { useTheme } from "@/app/theme-provider";
 
@@ -17,10 +18,18 @@ const inter = Inter({ subsets: ["latin"], display: "swap" });
 const manrope = Manrope({ subsets: ["latin"], display: "swap" });
 
 /** Body / tables / navigation, then headings / big numbers (guide §1). */
-export const daylightFonts = {
+export interface DaylightFonts {
+  body: string;
+  heading: string;
+  /** Weight for large KPI numbers set in the heading face. */
+  displayWeight: number;
+}
+
+export const daylightFonts: DaylightFonts = {
   body: `${inter.style.fontFamily}, Arial, sans-serif`,
   heading: `${manrope.style.fontFamily}, Arial, sans-serif`,
-} as const;
+  displayWeight: 750,
+};
 
 export interface DaylightPalette {
   canvas: string;
@@ -29,6 +38,9 @@ export interface DaylightPalette {
   brand: string;
   action: string;
   actionHover: string;
+  /** Solid button fill that carries white text. */
+  fill: string;
+  fillHover: string;
   skySoft: string;
   mint: string;
   success: string;
@@ -59,6 +71,8 @@ export interface DaylightPalette {
   poolCombined: string;
   /** Single-series line charts (validated against each mode's surface). */
   chartLine: string;
+  /** Render every non-danger KPI card in the accent tone. */
+  monoStats?: boolean;
 }
 
 const light: DaylightPalette = {
@@ -68,6 +82,8 @@ const light: DaylightPalette = {
   brand: "#2491CF",
   action: "#1675A9",
   actionHover: "#126591",
+  fill: "#1675A9",
+  fillHover: "#126591",
   skySoft: "#EAF6FE",
   mint: "#E9F7F1",
   success: "#257451",
@@ -100,6 +116,8 @@ const dark: DaylightPalette = {
   brand: "#4BB3F0",
   action: "#5CB8E8",
   actionHover: "#7CC8EF",
+  fill: "#5CB8E8",
+  fillHover: "#7CC8EF",
   skySoft: "rgba(56,182,255,0.14)",
   mint: "rgba(80,190,140,0.14)",
   success: "#5FD3A0",
@@ -171,8 +189,25 @@ export const focusRing = (color: string) => ({
 export const logoFilter = (darkMode: boolean) =>
   darkMode ? "brightness(1.7)" : "none";
 
+/**
+ * Replaces the palette and fonts for everything below it. Only the client
+ * portal provides one, so shared components keep the Daylight look on the
+ * admin and franchise pages.
+ */
+export const DaylightOverrideContext = createContext<{
+  d: DaylightPalette;
+  fonts: DaylightFonts;
+} | null>(null);
+
+/** True in the client portal's dark mode, where some chart colours need lifting. */
+export function useDarkPortal() {
+  const { darkMode } = useTheme();
+  return useContext(DaylightOverrideContext) !== null && darkMode;
+}
+
 export function useDaylight() {
   const { darkMode } = useTheme();
-  const d = darkMode ? dark : light;
-  return { d, darkMode, fonts: daylightFonts };
+  const override = useContext(DaylightOverrideContext);
+  const d = override?.d ?? (darkMode ? dark : light);
+  return { d, darkMode, fonts: override?.fonts ?? daylightFonts };
 }
