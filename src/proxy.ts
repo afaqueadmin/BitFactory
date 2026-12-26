@@ -1,5 +1,5 @@
 import { isStaffRole } from "@/lib/auth/staffRoles";
-import { loadPermissions } from "@/lib/auth/authorization";
+import { loadPermissionsCached } from "@/lib/auth/authorization";
 import { canOpenPage, pagePermissions } from "@/lib/auth/pagePermissions";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
@@ -332,10 +332,12 @@ export async function proxy(request: NextRequest) {
       // RBAC: the page's permission (src/lib/auth/pagePermissions.ts), with
       // permissions read from the database. Fails closed.
       if (pagePermissions(pathname) !== "always") {
-        const loaded = await loadPermissions(decoded.userId).catch((error) => {
-          console.error("Loading permissions failed:", error);
-          return null;
-        });
+        const loaded = await loadPermissionsCached(decoded.userId).catch(
+          (error) => {
+            console.error("Loading permissions failed:", error);
+            return null;
+          },
+        );
         if (!canOpenPage(loaded?.permissions, pathname)) {
           return NextResponse.redirect(new URL("/adminpanel", request.url));
         }

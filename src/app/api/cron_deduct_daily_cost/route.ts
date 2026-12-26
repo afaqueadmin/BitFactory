@@ -52,6 +52,20 @@ export async function GET(request: NextRequest) {
       });
     }
 
+    // Latest rate per miner in ONE query (was one query per AUTO miner)
+    const autoMinerIds = allMiners
+      .filter((m) => m.status === "AUTO")
+      .map((m) => m.id);
+    const latestRates = autoMinerIds.length
+      ? await prisma.minerRateHistory.findMany({
+          where: { minerId: { in: autoMinerIds } },
+          orderBy: [{ minerId: "asc" }, { createdAt: "desc" }],
+          distinct: ["minerId"],
+          select: { minerId: true, rate_per_kwh: true },
+        })
+      : [];
+    const latestRateByMiner = new Map(latestRates.map((r) => [r.minerId, r]));
+
     // Process each user's miners
     const results = [];
 
@@ -63,12 +77,7 @@ export async function GET(request: NextRequest) {
       for (const miner of userMiners) {
         // Only count AUTO miners for consumption and cost
         if (miner.status === "AUTO") {
-          // Get the latest rate for this specific miner
-          const latestMinerRate = await prisma.minerRateHistory.findFirst({
-            where: { minerId: miner.id },
-            orderBy: { createdAt: "desc" },
-            select: { rate_per_kwh: true },
-          });
+          const latestMinerRate = latestRateByMiner.get(miner.id);
 
           const ratePerKwh = latestMinerRate
             ? Number(latestMinerRate.rate_per_kwh)

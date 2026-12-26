@@ -106,27 +106,25 @@ export async function POST(request: NextRequest) {
     );
 
     // Create email send results for tracking
-    for (const result of bulkResult.results) {
-      await prisma.emailSendResult.create({
-        data: {
+    const invoiceById = new Map(invoices.map((i) => [i.id, i]));
+    await prisma.emailSendResult.createMany({
+      data: bulkResult.results.map((result) => {
+        const user = invoiceById.get(result.invoiceId)?.user;
+        return {
           id: uuidv4(),
           runId,
           invoiceId: result.invoiceId,
           documentNumber: result.invoiceNumber,
-          customerId:
-            invoices.find((i) => i.id === result.invoiceId)?.user?.id || "",
-          customerName:
-            invoices.find((i) => i.id === result.invoiceId)?.user?.name ||
-            "Unknown",
-          customerEmail:
-            invoices.find((i) => i.id === result.invoiceId)?.user?.email || "",
+          customerId: user?.id || "",
+          customerName: user?.name || "Unknown",
+          customerEmail: user?.email || "",
           ccEmails: result.ccEmails?.join(",") || null,
           success: result.success,
           errorMessage: result.error || null,
           sentAt: result.success ? new Date() : null,
-        },
-      });
-    }
+        };
+      }),
+    });
 
     // Update run with final counts and status
     await prisma.emailSendRun.update({

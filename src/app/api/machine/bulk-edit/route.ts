@@ -265,33 +265,38 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (updates.rate_per_kwh !== undefined) {
       const rateDecimal = new Decimal(Number(updates.rate_per_kwh).toFixed(6));
 
-      for (const minerId of liveMinerIds) {
-        // Get latest rate for this miner
-        const latestRate = await prisma.minerRateHistory.findFirst({
-          where: { minerId },
-          orderBy: { createdAt: "desc" },
-          select: { rate_per_kwh: true },
-        });
-
-        // Only create new history entry if rate differs
-        if (!latestRate || !latestRate.rate_per_kwh.equals(rateDecimal)) {
-          await prisma.minerRateHistory.create({
-            data: {
+      // Latest rate per miner in one query, then batch the inserts
+      const latestRates = await prisma.minerRateHistory.findMany({
+        where: { minerId: { in: liveMinerIds } },
+        orderBy: [{ minerId: "asc" }, { createdAt: "desc" }],
+        distinct: ["minerId"],
+        select: { minerId: true, rate_per_kwh: true },
+      });
+      const latestByMiner = new Map(latestRates.map((r) => [r.minerId, r]));
+      // Only create new history entries where the rate differs
+      const changedIds = liveMinerIds.filter((minerId) => {
+        const latest = latestByMiner.get(minerId);
+        return !latest || !latest.rate_per_kwh.equals(rateDecimal);
+      });
+      if (changedIds.length > 0) {
+        await prisma.$transaction([
+          prisma.minerRateHistory.createMany({
+            data: changedIds.map((minerId) => ({
               minerId,
               rate_per_kwh: rateDecimal,
               createdById: userId,
-            },
-          });
-          await prisma.auditLog.create({
-            data: {
+            })),
+          }),
+          prisma.auditLog.createMany({
+            data: changedIds.map((minerId) => ({
               action: AuditAction.MINER_RATE_CHANGED,
               entityType: "Miner",
               entityId: minerId,
               userId,
               description: `Electricity rate changed to ${rateDecimal}/kWh (bulk edit)`,
-            },
-          });
-        }
+            })),
+          }),
+        ]);
       }
     }
 
@@ -301,36 +306,38 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         Number(updates.benchmarkHashrate).toFixed(2),
       );
 
-      for (const minerId of liveMinerIds) {
-        // Get latest benchmark for this miner
-        const latestBenchmark = await prisma.minerHashrateBenchmark.findFirst({
-          where: { minerId },
-          orderBy: { createdAt: "desc" },
-          select: { benchmarkHashrate: true },
-        });
-
-        // Only create new history entry if benchmark differs
-        if (
-          !latestBenchmark ||
-          !latestBenchmark.benchmarkHashrate.equals(benchmarkDecimal)
-        ) {
-          await prisma.minerHashrateBenchmark.create({
-            data: {
+      const latestBenchmarks = await prisma.minerHashrateBenchmark.findMany({
+        where: { minerId: { in: liveMinerIds } },
+        orderBy: [{ minerId: "asc" }, { createdAt: "desc" }],
+        distinct: ["minerId"],
+        select: { minerId: true, benchmarkHashrate: true },
+      });
+      const latestByMiner = new Map(
+        latestBenchmarks.map((r) => [r.minerId, r]),
+      );
+      const changedIds = liveMinerIds.filter((minerId) => {
+        const latest = latestByMiner.get(minerId);
+        return !latest || !latest.benchmarkHashrate.equals(benchmarkDecimal);
+      });
+      if (changedIds.length > 0) {
+        await prisma.$transaction([
+          prisma.minerHashrateBenchmark.createMany({
+            data: changedIds.map((minerId) => ({
               minerId,
               benchmarkHashrate: benchmarkDecimal,
               createdById: userId,
-            },
-          });
-          await prisma.auditLog.create({
-            data: {
+            })),
+          }),
+          prisma.auditLog.createMany({
+            data: changedIds.map((minerId) => ({
               action: AuditAction.MINER_HASHRATE_BENCHMARK_SET,
               entityType: "Miner",
               entityId: minerId,
               userId,
               description: `Hashrate benchmark set to ${benchmarkDecimal} TH/s (bulk edit)`,
-            },
-          });
-        }
+            })),
+          }),
+        ]);
       }
     }
 

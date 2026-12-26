@@ -46,6 +46,34 @@ export async function loadPermissions(
   };
 }
 
+// Short-lived cache for the page-navigation gate in src/proxy.ts only. API
+// routes keep calling loadPermissions directly, so every data request is still
+// checked against the live database; a revoked permission can leave a page
+// shell reachable for at most PERMISSION_CACHE_TTL_MS.
+const PERMISSION_CACHE_TTL_MS = 10_000;
+const permissionCache = new Map<
+  string,
+  {
+    expiresAt: number;
+    value: Awaited<ReturnType<typeof loadPermissions>>;
+  }
+>();
+
+export async function loadPermissionsCached(
+  userId: string,
+): Promise<Awaited<ReturnType<typeof loadPermissions>>> {
+  const now = Date.now();
+  const hit = permissionCache.get(userId);
+  if (hit && hit.expiresAt > now) return hit.value;
+  const value = await loadPermissions(userId);
+  if (permissionCache.size > 500) permissionCache.clear();
+  permissionCache.set(userId, {
+    expiresAt: now + PERMISSION_CACHE_TTL_MS,
+    value,
+  });
+  return value;
+}
+
 export async function getAuthorizationContext(
   request: NextRequest,
 ): Promise<AuthorizationContext | { response: NextResponse }> {

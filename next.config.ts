@@ -99,7 +99,15 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  experimental: {
+    optimizePackageImports: [
+      "recharts",
+      "date-fns",
+      "@mui/x-date-pickers",
+      "@mui/icons-material",
+      "@mui/material",
+    ],
+  },
   // serverExternalPackages: ["puppeteer-core", "@sparticuz/chromium"],
   async headers() {
     return [
