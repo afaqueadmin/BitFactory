@@ -14,6 +14,10 @@ interface PaymentDetailsPayload {
   paymentOption2Details?: string;
   paymentOption3Title?: string;
   paymentOption3Details?: string;
+  paymentOption4Title?: string;
+  paymentOption4Details?: string;
+  paymentOption5Title?: string;
+  paymentOption5Details?: string;
   billingInquiriesEmail?: string;
   billingInquiriesWhatsApp?: string;
   supportEmail?: string;
@@ -165,6 +169,18 @@ export async function PUT(req: NextRequest) {
         }),
         ...(body.paymentOption3Details !== undefined && {
           paymentOption3Details: body.paymentOption3Details,
+        }),
+        ...(body.paymentOption4Title !== undefined && {
+          paymentOption4Title: body.paymentOption4Title,
+        }),
+        ...(body.paymentOption4Details !== undefined && {
+          paymentOption4Details: body.paymentOption4Details,
+        }),
+        ...(body.paymentOption5Title !== undefined && {
+          paymentOption5Title: body.paymentOption5Title,
+        }),
+        ...(body.paymentOption5Details !== undefined && {
+          paymentOption5Details: body.paymentOption5Details,
         }),
         ...(body.billingInquiriesEmail !== undefined && {
           billingInquiriesEmail: body.billingInquiriesEmail,

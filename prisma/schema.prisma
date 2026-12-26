@@ -80,6 +80,7 @@ model User {
   activities                              UserActivity[]
   sessions                                UserSession[]
   paymentDetailsUpdates                   PaymentDetails[]
+  paymentDocumentsCreated                 PaymentDocument[]               @relation("paymentDocumentsCreated")
   poolAuths                               PoolAuth[]
   poolSubaccounts                         PoolSubaccount[]
   webauthnCredentials                     WebAuthnCredential[]
@@ -3189,6 +3190,12 @@ model PaymentDetails {
   paymentOption3Title   String @default("OPTION 3:")
   paymentOption3Details String // Bank details (multiline)
 
+  paymentOption4Title   String @default("")
+  paymentOption4Details String @default("")
+
+  paymentOption5Title   String @default("")
+  paymentOption5Details String @default("")
+
   // Billing Contact Information
   billingInquiriesEmail    String @default("invoices@bitfactory.ae")
   billingInquiriesWhatsApp String @default("+971-52-6062903")
@@ -3210,6 +3217,23 @@ model PaymentDetails {
 
   @@index([id])
   @@index([updatedBy])
+}
+
+// Payment-related PDFs (e.g. bank letters, wire instructions) that admins
+// upload for reference; listed with a title and a link to the file.
+model PaymentDocument {
+  id    String @id @default(cuid())
+  title String
+  pdfKey  String
+  pdfName String
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  createdBy     String?
+  createdByUser User?    @relation("paymentDocumentsCreated", fields: [createdBy], references: [id], onDelete: SetNull)
+
+  @@index([createdBy])
+  @@map("payment_documents")
 }
 
 model ConfirmoPayment {

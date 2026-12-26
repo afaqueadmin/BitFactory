@@ -33,7 +33,8 @@ export type PdfUploadPurpose =
   | "expense-attachment"
   | "expense-payment-receipt"
   | "income-attachment"
-  | "reconciliation-attachment";
+  | "reconciliation-attachment"
+  | "payment-document";
 
 export type SheetUploadPurpose =
   | "vendor-invoice-sheet"

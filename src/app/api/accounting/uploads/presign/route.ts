@@ -41,6 +41,7 @@ export async function POST(request: NextRequest) {
       "expenses.create",
       "expenses.edit",
       "expenses.record_payment",
+      "invoice_pdf_settings.edit",
     ]);
     if ("response" in auth) return auth.response;
 
