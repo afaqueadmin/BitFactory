@@ -732,7 +732,7 @@ export default function CustomerOverviewContent() {
               color: d.text,
             }}
           >
-            Recent Customers
+            Customers
           </Typography>
           <FormControlLabel
             control={
