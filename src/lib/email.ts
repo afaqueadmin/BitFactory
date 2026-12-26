@@ -1640,6 +1640,22 @@ const PRODUCT_NAME_LABEL = "Hosting & Colocation Charges";
 const escapeHtml = (value: string): string =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+/**
+ * Payment option "Details" text is admin-entered free text (e.g. bank
+ * details, or a payment-document link pasted on its own line). Escapes it,
+ * then turns any http(s) URL back into a clickable link, so a pasted link
+ * opens instead of sitting there as inert text.
+ */
+const linkifyPaymentDetails = (value: string): string =>
+  value
+    .split(/(https?:\/\/[^\s<]+)/g)
+    .map((part, i) =>
+      i % 2 === 1
+        ? `<a href="${escapeHtml(part)}" target="_blank" rel="noopener noreferrer">${escapeHtml(part)}</a>`
+        : escapeHtml(part),
+    )
+    .join("");
+
 export interface InvoicePdfLineItem {
   model: string;
   quantity: number;
@@ -2209,15 +2225,25 @@ export const generateInvoicePDF = async (
             supportEmail: paymentDetails.supportEmail,
             supportWhatsApp: paymentDetails.supportWhatsApp,
             paymentOption1Title: paymentDetails.paymentOption1Title,
-            paymentOption1Details: paymentDetails.paymentOption1Details,
+            paymentOption1Details: linkifyPaymentDetails(
+              paymentDetails.paymentOption1Details,
+            ),
             paymentOption2Title: paymentDetails.paymentOption2Title,
-            paymentOption2Details: paymentDetails.paymentOption2Details,
+            paymentOption2Details: linkifyPaymentDetails(
+              paymentDetails.paymentOption2Details,
+            ),
             paymentOption3Title: paymentDetails.paymentOption3Title,
-            paymentOption3Details: paymentDetails.paymentOption3Details,
+            paymentOption3Details: linkifyPaymentDetails(
+              paymentDetails.paymentOption3Details,
+            ),
             paymentOption4Title: paymentDetails.paymentOption4Title,
-            paymentOption4Details: paymentDetails.paymentOption4Details,
+            paymentOption4Details: linkifyPaymentDetails(
+              paymentDetails.paymentOption4Details,
+            ),
             paymentOption5Title: paymentDetails.paymentOption5Title,
-            paymentOption5Details: paymentDetails.paymentOption5Details,
+            paymentOption5Details: linkifyPaymentDetails(
+              paymentDetails.paymentOption5Details,
+            ),
           }
         : {}),
       // Per-invoice override wins over the global PaymentDetails default
